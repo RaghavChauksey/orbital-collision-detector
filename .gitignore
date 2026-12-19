@@ -1,0 +1,32 @@
+# Data and caches (never commit raw catalogs or generated datasets)
+data/
+*.parquet
+
+# Trained model artifacts
+models/*.pkl
+models/*.joblib
+models/*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments & secrets
+.env
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
