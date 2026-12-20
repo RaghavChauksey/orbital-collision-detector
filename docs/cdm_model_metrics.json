@@ -1,0 +1,382 @@
+{
+  "dataset_name": "ESA Kelvins Full Raw CDM Archive 2015\u20132019 (199,082 real CDMs, covariances & risk labels)",
+  "dataset_source": "esa_raw_2015_2019",
+  "split": "time_based_by_event_id",
+  "early_warning_cutoff_days": 2.0,
+  "target_definition": "final CDM log10(Pc) >= -6.0 (Pc >= 1e-6)",
+  "n_cdms_total": 199082,
+  "n_events_total": 14109,
+  "n_train": 8465,
+  "n_val": 2822,
+  "n_test": 2822,
+  "train_positive_rate": 0.0313,
+  "test_positive_rate": 0.0379,
+  "model_order": [
+    "baseline_pc_rule",
+    "logistic_regression",
+    "lightgbm",
+    "xgboost",
+    "gru_timeseries",
+    "calibrated_best"
+  ],
+  "best_raw_model": "lightgbm",
+  "calibration_method": "isotonic",
+  "models": {
+    "baseline_pc_rule": {
+      "roc_auc": 0.9718,
+      "pr_auc": 0.4948,
+      "precision_at_20": 0.5,
+      "precision_at_50": 0.44,
+      "recall_high_risk": 0.9252,
+      "brier_score": 0.03791
+    },
+    "logistic_regression": {
+      "roc_auc": 0.9367,
+      "pr_auc": 0.3406,
+      "precision_at_20": 0.3,
+      "precision_at_50": 0.44,
+      "recall_high_risk": 0.9252,
+      "brier_score": 0.09594
+    },
+    "lightgbm": {
+      "roc_auc": 0.9826,
+      "pr_auc": 0.7546,
+      "precision_at_20": 0.95,
+      "precision_at_50": 0.8,
+      "recall_high_risk": 0.7664,
+      "brier_score": 0.0199
+    },
+    "xgboost": {
+      "roc_auc": 0.9838,
+      "pr_auc": 0.7545,
+      "precision_at_20": 0.95,
+      "precision_at_50": 0.86,
+      "recall_high_risk": 0.8318,
+      "brier_score": 0.01959
+    },
+    "gru_timeseries": {
+      "roc_auc": 0.9681,
+      "pr_auc": 0.5931,
+      "precision_at_20": 0.8,
+      "precision_at_50": 0.64,
+      "recall_high_risk": 0.9439,
+      "brier_score": 0.0561
+    },
+    "calibrated_best": {
+      "roc_auc": 0.9793,
+      "pr_auc": 0.741,
+      "precision_at_20": 0.95,
+      "precision_at_50": 0.8,
+      "recall_high_risk": 0.9346,
+      "brier_score": 0.0159
+    }
+  },
+  "gain_over_baseline": {
+    "compared_model": "calibrated_best (lightgbm + isotonic)",
+    "roc_auc_delta": 0.0075,
+    "pr_auc_delta": 0.2462,
+    "precision_at_50_delta": 0.36,
+    "brier_score_delta": -0.02201,
+    "note": "Trained on 199,082 real ESA 2015-2019 CDMs (14,109 events, >= 2-day cutoff). Best uncalibrated model: lightgbm; calibration chosen on validation split: isotonic."
+  },
+  "misleading_accuracy_note": "A dummy model that ALWAYS predicts 'Safe' gets 96.21% accuracy on this imbalanced test set while catching 0% of real collisions.",
+  "outcomes_audit": {
+    "balanced_best": {
+      "threshold": 0.5,
+      "total_test": 2822,
+      "dangerous_total": 107,
+      "safe_total": 2715,
+      "correct_total": 2745,
+      "caught_dangerous_tp": 82,
+      "missed_dangerous_fn": 25,
+      "cleared_safe_tn": 2663,
+      "false_alarms_fp": 52
+    },
+    "calibrated_safety_first": {
+      "threshold": 0.05,
+      "total_test": 2822,
+      "dangerous_total": 107,
+      "safe_total": 2715,
+      "correct_total": 2718,
+      "caught_dangerous_tp": 100,
+      "missed_dangerous_fn": 7,
+      "cleared_safe_tn": 2618,
+      "false_alarms_fp": 97
+    },
+    "sample_outcomes": [
+      {
+        "event_id": 18364,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -28.15,
+        "matched": false
+      },
+      {
+        "event_id": 14804,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.77,
+        "matched": true
+      },
+      {
+        "event_id": 16302,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.48,
+        "matched": true
+      },
+      {
+        "event_id": 16388,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.59,
+        "matched": true
+      },
+      {
+        "event_id": 15443,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.27,
+        "matched": true
+      },
+      {
+        "event_id": 15650,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.66,
+        "matched": true
+      },
+      {
+        "event_id": 17994,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -4.5,
+        "matched": true
+      },
+      {
+        "event_id": 16586,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.19,
+        "matched": true
+      },
+      {
+        "event_id": 15695,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.3,
+        "matched": true
+      },
+      {
+        "event_id": 16244,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.78,
+        "matched": true
+      },
+      {
+        "event_id": 14797,
+        "predicted_prob_pct": 78.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.6,
+        "matched": true
+      },
+      {
+        "event_id": 14839,
+        "predicted_prob_pct": 77.78,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.31,
+        "matched": true
+      },
+      {
+        "event_id": 14872,
+        "predicted_prob_pct": 93.18,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.28,
+        "matched": true
+      },
+      {
+        "event_id": 14972,
+        "predicted_prob_pct": 36.11,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.05,
+        "matched": true
+      },
+      {
+        "event_id": 15040,
+        "predicted_prob_pct": 36.11,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -4.72,
+        "matched": true
+      },
+      {
+        "event_id": 15054,
+        "predicted_prob_pct": 57.89,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.99,
+        "matched": true
+      },
+      {
+        "event_id": 15135,
+        "predicted_prob_pct": 78.57,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.65,
+        "matched": true
+      },
+      {
+        "event_id": 15141,
+        "predicted_prob_pct": 77.78,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.15,
+        "matched": true
+      },
+      {
+        "event_id": 15150,
+        "predicted_prob_pct": 100.0,
+        "predicted_outcome": "High Risk",
+        "actual_outcome": "High Risk",
+        "final_log10_pc": -5.41,
+        "matched": true
+      },
+      {
+        "event_id": 16602,
+        "predicted_prob_pct": 0.12,
+        "predicted_outcome": "Safe",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -30.0,
+        "matched": true
+      },
+      {
+        "event_id": 16567,
+        "predicted_prob_pct": 0.12,
+        "predicted_outcome": "Safe",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -7.48,
+        "matched": true
+      },
+      {
+        "event_id": 16565,
+        "predicted_prob_pct": 0.12,
+        "predicted_outcome": "Safe",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -30.0,
+        "matched": true
+      },
+      {
+        "event_id": 16564,
+        "predicted_prob_pct": 0.12,
+        "predicted_outcome": "Safe",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -30.0,
+        "matched": true
+      },
+      {
+        "event_id": 16562,
+        "predicted_prob_pct": 0.12,
+        "predicted_outcome": "Safe",
+        "actual_outcome": "Safe",
+        "final_log10_pc": -30.0,
+        "matched": true
+      }
+    ]
+  },
+  "calibration_curves": {
+    "baseline_pc_rule": {
+      "prob_pred": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "prob_true": [
+        0.0,
+        0.0,
+        0.0035,
+        0.0036,
+        0.0,
+        0.0106,
+        0.3604
+      ]
+    },
+    "raw_best": {
+      "prob_pred": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0001,
+        0.0001,
+        0.0006,
+        0.4667
+      ],
+      "prob_true": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0035,
+        0.0,
+        0.0035,
+        0.0071,
+        0.364
+      ]
+    },
+    "calibrated_best": {
+      "prob_pred": [
+        0.0,
+        0.0012,
+        0.006,
+        0.0255,
+        0.4627
+      ],
+      "prob_true": [
+        0.0,
+        0.0012,
+        0.0105,
+        0.012,
+        0.457
+      ]
+    }
+  },
+  "feature_importance": {
+    "time_to_tca": 698,
+    "risk": 569,
+    "t_cd_area_over_mass": 297,
+    "relative_position_n": 285,
+    "max_risk_scaling": 284,
+    "t_rcs_estimate": 263,
+    "c_j2k_inc": 260,
+    "c_sigma_ndot": 252,
+    "max_risk_estimate": 251,
+    "relative_position_r": 236,
+    "c_sigma_n": 233,
+    "t_weighted_rms": 231,
+    "risk_max": 231,
+    "SSN": 225,
+    "c_weighted_rms": 217
+  }
+}

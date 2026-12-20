@@ -26,6 +26,43 @@ def _cache_is_fresh(path: Path, max_age_hours: float = config.CACHE_MAX_AGE_HOUR
     return age_seconds < max_age_hours * 3600.0
 
 
+def download_tle_query(
+    param_name: str,
+    param_value: str,
+    cache_filename: str,
+    cache_dir: Path = config.DATA_DIR,
+    max_age_hours: float = config.CACHE_MAX_AGE_HOURS,
+    force: bool = False,
+    timeout: int = 90,
+) -> Path:
+    """Download any CelesTrak GP TLE query (GROUP, NAME, SPECIAL) with 24h local caching."""
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    out_path = cache_dir / cache_filename
+
+    if not force and _cache_is_fresh(out_path, max_age_hours=max_age_hours):
+        return out_path
+
+    url = f"{config.CELESTRAK_BASE_URL}?{param_name}={param_value}&FORMAT=tle"
+    try:
+        response = requests.get(
+            url,
+            timeout=timeout,
+            headers={"User-Agent": "orbital-collision-detector/1.0"},
+        )
+        response.raise_for_status()
+        text = response.text.strip()
+        if not text or not any(line.startswith("1 ") for line in text.splitlines()):
+            raise ValueError(f"Unexpected TLE payload received for {param_name}='{param_value}'.")
+        out_path.write_text(text + "\n", encoding="utf-8")
+    except Exception:
+        if out_path.exists() and out_path.stat().st_size > 0:
+            print(f"Using existing cached file {out_path.name} after fetch error.")
+            return out_path
+        raise
+    return out_path
+
+
 def download_tle_group(
     group: str,
     cache_dir: Path = config.DATA_DIR,
@@ -33,27 +70,16 @@ def download_tle_group(
     force: bool = False,
     timeout: int = 30,
 ) -> Path:
-    """Download a CelesTrak TLE group and cache locally, skipping if younger than max_age_hours."""
-    cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    out_path = cache_dir / f"{group}.tle"
-
-    if not force and _cache_is_fresh(out_path, max_age_hours=max_age_hours):
-        return out_path
-
-    url = f"{config.CELESTRAK_BASE_URL}?GROUP={group}&FORMAT=tle"
-    response = requests.get(
-        url,
+    """Download a CelesTrak TLE group and cache locally, falling back to stale cache on errors."""
+    return download_tle_query(
+        param_name="GROUP",
+        param_value=group,
+        cache_filename=f"{group}.tle",
+        cache_dir=cache_dir,
+        max_age_hours=max_age_hours,
+        force=force,
         timeout=timeout,
-        headers={"User-Agent": "orbital-collision-detector/1.0"},
     )
-    response.raise_for_status()
-    text = response.text.strip()
-    if not text or not any(line.startswith("1 ") for line in text.splitlines()):
-        raise ValueError(f"Unexpected TLE payload received for group '{group}'.")
-
-    out_path.write_text(text + "\n", encoding="utf-8")
-    return out_path
 
 
 def _infer_object_type(name: str, source_group: str) -> str:
@@ -168,26 +194,61 @@ def parse_tle_file(path: Path, source_group: str | None = None) -> pd.DataFrame:
 
 def load_catalog(
     groups: Sequence[str] = config.DEFAULT_TLE_GROUPS,
+    name_queries: Sequence[str] = config.DEFAULT_TLE_NAME_QUERIES,
+    special_queries: Sequence[str] = config.DEFAULT_TLE_SPECIAL_QUERIES,
     cache_dir: Path = config.DATA_DIR,
     max_age_hours: float = config.CACHE_MAX_AGE_HOURS,
     force_download: bool = False,
 ) -> pd.DataFrame:
-    """Download (with caching), parse, and deduplicate multiple CelesTrak TLE groups."""
+    """Download (with caching), parse, and deduplicate expanded CelesTrak GP/TLE catalogs."""
     frames: list[pd.DataFrame] = []
     for group in groups:
-        tle_path = download_tle_group(
-            group,
-            cache_dir=cache_dir,
-            max_age_hours=max_age_hours,
-            force=force_download,
-        )
-        frames.append(parse_tle_file(tle_path, source_group=group))
+        try:
+            tle_path = download_tle_group(
+                group,
+                cache_dir=cache_dir,
+                max_age_hours=max_age_hours,
+                force=force_download,
+            )
+            frames.append(parse_tle_file(tle_path, source_group=group))
+        except Exception as exc:
+            print(f"Warning: skipping group '{group}': {exc}")
+
+    for nq in name_queries:
+        slug = nq.lower().replace("/", "")
+        try:
+            tle_path = download_tle_query(
+                "NAME",
+                nq,
+                cache_filename=f"name_{slug}.tle",
+                cache_dir=cache_dir,
+                max_age_hours=max_age_hours,
+                force=force_download,
+            )
+            frames.append(parse_tle_file(tle_path, source_group=f"name_{slug}"))
+        except Exception as exc:
+            print(f"Warning: skipping NAME='{nq}': {exc}")
+
+    for sq in special_queries:
+        slug = sq.lower().replace("-", "_")
+        try:
+            tle_path = download_tle_query(
+                "SPECIAL",
+                sq,
+                cache_filename=f"special_{slug}.tle",
+                cache_dir=cache_dir,
+                max_age_hours=max_age_hours,
+                force=force_download,
+            )
+            frames.append(parse_tle_file(tle_path, source_group=f"special_{slug}"))
+        except Exception as exc:
+            print(f"Warning: skipping SPECIAL='{sq}': {exc}")
 
     if not frames:
         return parse_tle_text("")
 
     catalog = pd.concat(frames, ignore_index=True)
-    # Keep most specific classification if an object appears in multiple groups (e.g., stations before active)
+    # Keep most specific classification if an object appears in multiple feeds (e.g., stations before active)
     catalog = catalog.drop_duplicates(subset=["norad_id"], keep="first").reset_index(drop=True)
     return catalog
 

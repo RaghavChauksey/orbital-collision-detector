@@ -1,0 +1,14 @@
+{
+  "dataset": "Real CelesTrak 28,809-object propagated screening encounters (no fabricated collisions)",
+  "total_rows": 1050409,
+  "size_mb": 24.79,
+  "threshold_km": 55.0,
+  "steps_screened": 1011,
+  "positive_rate_near_miss_10km": 0.0562,
+  "build_seconds": 93.2,
+  "lgbm_train_seconds": 8.9,
+  "lgbm_test_rows": 210082,
+  "lgbm_roc_auc": 0.9726,
+  "lgbm_pr_auc": 0.9024,
+  "note": "1M+ real pairwise geometry encounters computed from real CelesTrak TLEs (predicting near_miss <= 10 km from geometry alone, excluding distance_km). Not historical confirmed crashes."
+}

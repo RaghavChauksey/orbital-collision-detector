@@ -4,25 +4,41 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import json
 from typing import Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from sgp4.api import Satrec
 
 import config
 from api.schemas import (
+    CatalogSummaryItem,
     ConjunctionEvent,
     ConjunctionListResponse,
+    CustomObjectCreate,
     HealthResponse,
+    MaterialItem,
+    MaterialListResponse,
     ObjectDetailResponse,
     OrbitPoint,
+    PairAnalysisRequest,
+    PairAnalysisResponse,
     RiskRankingResponse,
 )
-from src.features import add_features
-from src.ingest import load_saved_catalog
+from src.detect import refine_tca
+from src.features import add_features, compute_pc_proxy
+from src.geo import describe_ground_point
+from src.ingest import compute_tle_age_days, load_saved_catalog
+from src.materials import (
+    build_materials_list,
+    estimate_custom_object_risk,
+    load_custom_objects,
+    save_custom_objects,
+)
 from src.model import load_model_bundle, predict_risk_scores
-from src.propagate import propagate_object_track
+from src.propagate import build_time_grid, propagate_array, propagate_object_track
 
 
 def _load_app_state(app: FastAPI) -> None:
@@ -55,6 +71,7 @@ def _load_app_state(app: FastAPI) -> None:
 
     app.state.catalog_df = catalog_df
     app.state.catalog_index = catalog_index
+    app.state.custom_objects = load_custom_objects(config.CUSTOM_OBJECTS_JSON_PATH)
 
 
 def _row_to_event(row: dict) -> ConjunctionEvent:
@@ -254,4 +271,205 @@ def get_object(
         conjunction_count=int(len(obj_events)),
         conjunctions=_df_to_events(obj_events),
         orbit_track=orbit_points,
+    )
+
+
+@app.get("/materials", response_model=MaterialListResponse)
+def list_materials(
+    limit: int = Query(default=200, ge=1, le=500),
+    search: Optional[str] = Query(default=None),
+    risk_level: Optional[str] = Query(default=None),
+    object_type: Optional[str] = Query(default=None),
+) -> MaterialListResponse:
+    custom_items: list[dict] = getattr(app.state, "custom_objects", [])
+    items = build_materials_list(
+        catalog_df=app.state.catalog_df,
+        events_df=app.state.events_df,
+        custom_objects=custom_items,
+        limit=max(limit, 500),
+    )
+
+    if search:
+        q = search.strip().lower()
+        items = [it for it in items if q in it["name"].lower() or q in it["path"].lower()]
+    if risk_level:
+        rl = risk_level.strip().lower()
+        items = [it for it in items if it["risk_level"].lower() == rl]
+    if object_type:
+        ot = object_type.strip().lower()
+        items = [it for it in items if it["object_type"].lower() == ot]
+
+    custom_count = sum(1 for it in items if it.get("is_custom"))
+    trimmed = items[:limit]
+    return MaterialListResponse(
+        total=len(items),
+        custom_count=custom_count,
+        items=[MaterialItem(**it) for it in trimmed],
+    )
+
+
+@app.post("/custom-objects", response_model=MaterialItem, status_code=201)
+def create_custom_object(payload: CustomObjectCreate) -> MaterialItem:
+    allowed = {"payload", "station", "rocket_body", "debris", "custom"}
+    obj_type = payload.object_type.strip().lower()
+    if obj_type not in allowed:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid object_type '{payload.object_type}'. Allowed: {sorted(allowed)}",
+        )
+
+    item = estimate_custom_object_risk(
+        name=payload.name,
+        object_type=obj_type,
+        height_km=payload.height_km,
+        speed_km_s=payload.speed_km_s,
+        inclination_deg=payload.inclination_deg,
+        radius_m=payload.radius_m,
+        catalog_df=app.state.catalog_df,
+    )
+    custom_items: list[dict] = list(getattr(app.state, "custom_objects", []))
+    custom_items.append(item)
+    app.state.custom_objects = custom_items
+    save_custom_objects(custom_items, config.CUSTOM_OBJECTS_JSON_PATH)
+    return MaterialItem(**item)
+
+
+@app.delete("/custom-objects/{custom_id}")
+def delete_custom_object(custom_id: str) -> dict:
+    custom_items: list[dict] = list(getattr(app.state, "custom_objects", []))
+    remaining = [it for it in custom_items if it.get("id") != custom_id]
+    if len(remaining) == len(custom_items):
+        raise HTTPException(status_code=404, detail=f"Custom object '{custom_id}' not found.")
+    app.state.custom_objects = remaining
+    save_custom_objects(remaining, config.CUSTOM_OBJECTS_JSON_PATH)
+    return {"deleted": custom_id, "remaining": len(remaining)}
+
+
+@app.get("/model-metrics")
+def get_model_metrics() -> dict:
+    if config.CDM_METRICS_PATH.exists():
+        return json.loads(config.CDM_METRICS_PATH.read_text(encoding="utf-8"))
+    tle_metrics = config.DOCS_DIR / "model_metrics.json"
+    if tle_metrics.exists():
+        return json.loads(tle_metrics.read_text(encoding="utf-8"))
+    return {"error": "No model metrics found yet."}
+
+
+@app.get("/catalog-search", response_model=list[CatalogSummaryItem])
+def catalog_search(
+    q: str = Query(default="", max_length=60),
+    object_type: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[CatalogSummaryItem]:
+    """Search all tracked objects by name or NORAD ID for custom 2-object comparison."""
+    df: pd.DataFrame = app.state.catalog_df
+    if df.empty:
+        return []
+
+    sub = df
+    if object_type and object_type.lower() != "all":
+        sub = sub.loc[sub["object_type"].str.lower() == object_type.lower()]
+    if q.strip():
+        needle = q.strip().lower()
+        name_match = sub["name"].astype(str).str.lower().str.contains(needle, regex=False)
+        id_match = sub["norad_id"].astype(str).str.contains(needle, regex=False)
+        sub = sub.loc[name_match | id_match]
+
+    # Put stations first when browsing with no query
+    if not q.strip():
+        sub = sub.assign(_pri=(sub["object_type"] == "station").astype(int)).sort_values(
+            ["_pri", "name"], ascending=[False, True]
+        )
+
+    out = []
+    for row in sub.head(limit).itertuples(index=False):
+        out.append(
+            CatalogSummaryItem(
+                norad_id=int(row.norad_id),
+                name=str(row.name),
+                object_type=str(row.object_type),
+                altitude_km=round(float(row.altitude_km), 1) if pd.notna(row.altitude_km) else 0.0,
+                inclination_deg=round(float(row.inclination_deg), 1) if pd.notna(row.inclination_deg) else 0.0,
+            )
+        )
+    return out
+
+
+@app.post("/pair-analysis", response_model=PairAnalysisResponse)
+def pair_analysis(payload: PairAnalysisRequest) -> PairAnalysisResponse:
+    """Propagate ANY two tracked objects over the next N hours and find their closest approach."""
+    if payload.norad_a == payload.norad_b:
+        raise HTTPException(status_code=422, detail="Please choose two different objects to compare.")
+
+    idx = app.state.catalog_index
+    row_a = idx.get(payload.norad_a)
+    row_b = idx.get(payload.norad_b)
+    if row_a is None:
+        raise HTTPException(status_code=404, detail=f"Object NORAD {payload.norad_a} not found.")
+    if row_b is None:
+        raise HTTPException(status_code=404, detail=f"Object NORAD {payload.norad_b} not found.")
+
+    sat_a = Satrec.twoline2rv(row_a.line1, row_a.line2)
+    sat_b = Satrec.twoline2rv(row_b.line1, row_b.line2)
+
+    start_utc = datetime.now(timezone.utc)
+    times, jd_arr, fr_arr = build_time_grid(start_utc, duration_hours=payload.hours, step_seconds=60.0)
+    pos, _, err = propagate_array([sat_a, sat_b], jd_arr, fr_arr, dtype=np.float64)
+
+    valid = (err[:, 0] == 0) & (err[:, 1] == 0)
+    if not np.any(valid):
+        raise HTTPException(status_code=422, detail="Could not propagate this object pair (invalid TLE state).")
+
+    diffs = pos[valid, 0, :] - pos[valid, 1, :]
+    dists = np.linalg.norm(diffs, axis=1)
+    valid_indices = np.flatnonzero(valid)
+    best_step = int(valid_indices[int(np.argmin(dists))])
+    coarse_time = times[best_step]
+
+    refined = refine_tca(sat_a, sat_b, coarse_time_utc=coarse_time, window_seconds=90.0)
+    if refined is None:
+        raise HTTPException(status_code=422, detail="TCA refinement failed for this pair.")
+
+    tca_dt = refined["tca_utc"]
+    age_a = float(abs(compute_tle_age_days(pd.Series([row_a.epoch]), tca_dt).iloc[0]))
+    age_b = float(abs(compute_tle_age_days(pd.Series([row_b.epoch]), tca_dt).iloc[0]))
+    pc_val = float(compute_pc_proxy(refined["miss_distance_km"], age_a, age_b))
+
+    mid_x = 0.5 * (refined["pos_a_x"] + refined["pos_b_x"])
+    mid_y = 0.5 * (refined["pos_a_y"] + refined["pos_b_y"])
+    mid_z = 0.5 * (refined["pos_a_z"] + refined["pos_b_z"])
+    geo = describe_ground_point(mid_x, mid_y, mid_z, tca_dt)
+
+    # Full 95-minute orbit rings centered around TCA
+    track_a = propagate_object_track(sat_a, tca_dt, duration_minutes=95.0, step_seconds=90.0)
+    track_b = propagate_object_track(sat_b, tca_dt, duration_minutes=95.0, step_seconds=90.0)
+
+    return PairAnalysisResponse(
+        norad_a=int(row_a.norad_id),
+        name_a=str(row_a.name),
+        type_a=str(row_a.object_type),
+        norad_b=int(row_b.norad_id),
+        name_b=str(row_b.name),
+        type_b=str(row_b.object_type),
+        window_hours=float(payload.hours),
+        tca_utc=tca_dt.isoformat(),
+        miss_distance_km=round(float(refined["miss_distance_km"]), 3),
+        relative_velocity_km_s=round(float(refined["relative_velocity_km_s"]), 3),
+        crossing_angle_deg=round(float(refined["crossing_angle_deg"]), 1),
+        alt_a_km=round(float(refined["alt_a_km"]), 1),
+        alt_b_km=round(float(refined["alt_b_km"]), 1),
+        pc_proxy=round(pc_val, 10),
+        over_region=geo["region"],
+        over_coords=geo["coords_str"],
+        over_label=geo["label"],
+        lat_deg=geo["lat_deg"],
+        lon_deg=geo["lon_deg"],
+        pos_a_x=float(refined["pos_a_x"]),
+        pos_a_y=float(refined["pos_a_y"]),
+        pos_a_z=float(refined["pos_a_z"]),
+        pos_b_x=float(refined["pos_b_x"]),
+        pos_b_y=float(refined["pos_b_y"]),
+        pos_b_z=float(refined["pos_b_z"]),
+        orbit_a=[OrbitPoint(**rec) for rec in track_a.to_dict(orient="records")],
+        orbit_b=[OrbitPoint(**rec) for rec in track_b.to_dict(orient="records")],
     )

@@ -140,3 +140,74 @@ def test_risk_ranking_and_object_detail():
 
         missing = client.get("/object/999999999")
         assert missing.status_code == 404
+
+
+def test_materials_and_custom_object_crud(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CUSTOM_OBJECTS_JSON_PATH", tmp_path / "custom_objects.json")
+    with TestClient(app) as client:
+        _seed_app_state()
+        app.state.custom_objects = []
+
+        resp = client.get("/materials", params={"limit": 10})
+        assert resp.status_code == 200
+        assert resp.json()["total"] == 4
+
+        created = client.post(
+            "/custom-objects",
+            json={
+                "name": "My Demo CubeSat",
+                "object_type": "custom",
+                "height_km": 420.0,
+                "speed_km_s": 7.66,
+                "inclination_deg": 51.6,
+                "radius_m": 8.0,
+            },
+        )
+        assert created.status_code == 201
+        body = created.json()
+        assert body["name"] == "My Demo CubeSat"
+        assert body["is_custom"] is True
+        assert 0.0 <= body["collision_prob"] <= 1.0
+
+        after = client.get("/materials", params={"limit": 10})
+        assert after.json()["custom_count"] == 1
+        assert after.json()["items"][0]["name"] == "My Demo CubeSat"
+
+        deleted = client.delete(f"/custom-objects/{body['id']}")
+        assert deleted.status_code == 200
+        assert deleted.json()["remaining"] == 0
+
+        missing_del = client.delete("/custom-objects/does-not-exist")
+        assert missing_del.status_code == 404
+
+
+def test_model_metrics_endpoint():
+    with TestClient(app) as client:
+        _seed_app_state()
+        resp = client.get("/model-metrics")
+        assert resp.status_code == 200
+        assert isinstance(resp.json(), dict)
+
+
+def test_catalog_search_and_pair_analysis():
+    with TestClient(app) as client:
+        _seed_app_state()
+        res = client.get("/catalog-search", params={"limit": 10})
+        assert res.status_code == 200
+        items = res.json()
+        assert len(items) == 4
+
+        a_id = items[0]["norad_id"]
+        b_id = items[1]["norad_id"]
+
+        same = client.post("/pair-analysis", json={"norad_a": a_id, "norad_b": a_id, "hours": 6})
+        assert same.status_code == 422
+
+        pair = client.post("/pair-analysis", json={"norad_a": a_id, "norad_b": b_id, "hours": 6})
+        assert pair.status_code == 200
+        body = pair.json()
+        assert body["miss_distance_km"] >= 0.0
+        assert 0.0 <= body["pc_proxy"] <= 1.0
+        assert len(body["orbit_a"]) >= 10
+        assert len(body["orbit_b"]) >= 10
+        assert body["over_region"]

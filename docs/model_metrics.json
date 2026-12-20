@@ -2,18 +2,18 @@
   "split": "time_based",
   "test_fraction": 0.25,
   "high_risk_threshold_km": 5.0,
-  "n_total": 3200,
-  "n_train": 2400,
-  "n_test": 800,
-  "train_positive_rate": 0.3088,
-  "test_positive_rate": 0.3013,
+  "n_total": 4800,
+  "n_train": 3600,
+  "n_test": 1200,
+  "train_positive_rate": 0.2917,
+  "test_positive_rate": 0.2908,
   "train_time_range": [
-    "2026-12-19 12:59:00.005499+00:00",
-    "2026-12-19 21:59:07.494501+00:00"
+    "2026-12-20 15:59:00.005499+00:00",
+    "2026-12-21 00:59:07.494501+00:00"
   ],
   "test_time_range": [
-    "2026-12-19 21:59:07.494501+00:00",
-    "2026-12-20 00:59:58.938325+00:00"
+    "2026-12-21 00:59:07.494501+00:00",
+    "2026-12-21 04:00:59.994501+00:00"
   ],
   "features": [
     "coarse_miss_km",
@@ -38,37 +38,37 @@
   "selected_model": "xgboost",
   "models": {
     "rule_based": {
-      "roc_auc": 0.898,
-      "pr_auc": 0.8793,
-      "recall_high_risk": 0.6432,
+      "roc_auc": 0.8456,
+      "pr_auc": 0.811,
+      "recall_high_risk": 0.5473,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     },
     "logistic_regression": {
-      "roc_auc": 0.9535,
-      "pr_auc": 0.9156,
-      "recall_high_risk": 0.8465,
+      "roc_auc": 0.9277,
+      "pr_auc": 0.8754,
+      "recall_high_risk": 0.8424,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     },
     "xgboost": {
-      "roc_auc": 0.9655,
-      "pr_auc": 0.9384,
-      "recall_high_risk": 0.8755,
+      "roc_auc": 0.9425,
+      "pr_auc": 0.894,
+      "recall_high_risk": 0.8195,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     }
   },
   "top_xgb_features": {
-    "alt_diff_km": 0.4122,
-    "coarse_miss_km": 0.1413,
-    "type_a_enc": 0.0495,
-    "relative_velocity_km_s": 0.0424,
-    "crossing_angle_deg": 0.0396,
-    "is_debris_pair": 0.0393,
-    "mean_motion_diff": 0.0305,
-    "max_tle_age_days": 0.0262,
-    "tle_age_a_days": 0.0261,
-    "tle_age_b_days": 0.0255
+    "alt_diff_km": 0.3847,
+    "coarse_miss_km": 0.173,
+    "relative_velocity_km_s": 0.0562,
+    "crossing_angle_deg": 0.0532,
+    "inc_diff_deg": 0.0402,
+    "type_a_enc": 0.0363,
+    "mean_motion_diff": 0.0295,
+    "ecc_b": 0.0276,
+    "alt_a_km": 0.0272,
+    "tle_age_b_days": 0.0264
   }
 }

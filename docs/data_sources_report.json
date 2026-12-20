@@ -1,0 +1,105 @@
+{
+  "master_catalog_rows": 28809,
+  "final_duplicates_removed": 0,
+  "reconciled_type_counts": {
+    "payload": 16433,
+    "debris": 10210,
+    "rocket_body": 2155,
+    "station": 11
+  },
+  "priority_rules": {
+    "orbital_elements": "Space-Track GP (if configured) \u2192 CelesTrak GP/TLE",
+    "object_type": "Station tag \u2192 CelesTrak SATCAT \u2192 GCAT \u2192 CelesTrak GP inferred",
+    "mass_and_diameter": "ESA DISCOS (if token set) \u2192 GCAT \u2192 CelesTrak SATCAT RCS fallback",
+    "collision_ml_training": "ESA Kelvins real CDMs (covariance + true risk labels)"
+  },
+  "overlap_matrix": {
+    "gp_and_satcat": 28581,
+    "gp_and_gcat": 28303,
+    "satcat_and_gcat": 33645,
+    "all_three_public": 28302,
+    "gp_only_unmatched_in_satcat": 228,
+    "gp_only_unmatched_in_gcat": 506,
+    "gp_and_discos": 0
+  },
+  "conflicts_detected_and_resolved": {
+    "object_type_gp_vs_satcat": 45,
+    "object_type_gp_vs_gcat": 221,
+    "inclination_diff_gt_1deg_gp_vs_satcat": 1,
+    "inclination_diff_gt_1deg_gp_vs_gcat": 1646
+  },
+  "enrichment_coverage_pct": {
+    "has_cospar_id_pct": 99.2,
+    "has_owner_pct": 99.2,
+    "has_rcs_m2_pct": 37.8,
+    "has_mass_kg_pct": 64.3,
+    "has_diameter_m_pct": 64.2
+  },
+  "sources": [
+    {
+      "source": "CelesTrak GP/TLE",
+      "status": "connected",
+      "auth_required": false,
+      "role": "Live orbital elements (TLEs for SGP4 propagation & 3D globe)",
+      "rows_raw": 28813,
+      "invalid_ids_dropped": 0,
+      "bad_physics_dropped": 4,
+      "duplicates_removed": 0,
+      "rows_clean": 28809
+    },
+    {
+      "source": "CelesTrak SATCAT",
+      "status": "connected",
+      "auth_required": false,
+      "role": "Official metadata (COSPAR ID, owner, launch date, RCS radar size)",
+      "rows_raw": 71675,
+      "invalid_ids_dropped": 0,
+      "decayed_filtered_out": 35951,
+      "duplicates_removed": 0,
+      "rows_clean": 35724
+    },
+    {
+      "source": "GCAT (planet4589.org)",
+      "status": "connected",
+      "auth_required": false,
+      "role": "Independent physical catalog (mass, diameter, length, shape, manufacturer)",
+      "rows_raw": 69999,
+      "invalid_ids_dropped": 561,
+      "decayed_filtered_out": 34551,
+      "duplicates_removed": 0,
+      "rows_clean": 34887
+    },
+    {
+      "source": "ESA Kelvins CDM Dataset",
+      "status": "connected",
+      "auth_required": false,
+      "role": "Real Conjunction Data Messages with covariances & risk labels (ML training)",
+      "rows_raw": 162634,
+      "rows_clean": 162634,
+      "unique_events": 13154,
+      "high_risk_cdms_pct": 6.26,
+      "join_key_note": "Anonymized event_id (cannot join directly to NORAD IDs; used for ML training)."
+    },
+    {
+      "source": "ESA DISCOS",
+      "status": "needs_token",
+      "rows_raw": 0,
+      "rows_clean": 0,
+      "how_to_enable": "Register a free account at https://discosweb.esoc.esa.int, generate an API token, and add DISCOS_API_TOKEN=<your_token> to .env."
+    },
+    {
+      "source": "Space-Track",
+      "status": "needs_credentials",
+      "rows_raw": 0,
+      "rows_clean": 0,
+      "how_to_enable": "Register a free account at https://www.space-track.org and set SPACETRACK_USER and SPACETRACK_PASSWORD in .env."
+    },
+    {
+      "source": "ESA SDUP (MASTER/DRAMA)",
+      "status": "awaiting_export",
+      "rows_raw": 0,
+      "rows_clean": 0,
+      "how_to_enable": "Download/export debris flux or catalog CSV/JSON files from https://sdup.esoc.esa.int into data/sdup/ and rerun merge_catalogs."
+    }
+  ]
+}
