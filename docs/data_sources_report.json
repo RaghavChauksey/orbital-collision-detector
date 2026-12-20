@@ -70,15 +70,18 @@
       "rows_clean": 34887
     },
     {
-      "source": "ESA Kelvins CDM Dataset",
+      "source": "ESA Kelvins CDM Dataset (2015\u20132019)",
       "status": "connected",
       "auth_required": false,
       "role": "Real Conjunction Data Messages with covariances & risk labels (ML training)",
-      "rows_raw": 162634,
-      "rows_clean": 162634,
-      "unique_events": 13154,
-      "high_risk_cdms_pct": 6.26,
-      "join_key_note": "Anonymized event_id (cannot join directly to NORAD IDs; used for ML training)."
+      "training_file": "raw_data_2015-2019.gz",
+      "training_source_tag": "esa_raw_2015_2019",
+      "rows_raw": 199082,
+      "rows_clean": 199082,
+      "unique_events": 15321,
+      "competition_train_csv_rows": 162634,
+      "high_risk_cdms_pct": 7.21,
+      "join_key_note": "ML trains on full raw_data_2015-2019.gz (199k CDMs; train_data.csv is the 162k competition subset). Anonymized event_id cannot join directly to CelesTrak NORAD IDs."
     },
     {
       "source": "ESA DISCOS",

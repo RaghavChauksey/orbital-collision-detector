@@ -53,7 +53,7 @@ def render_details_page() -> None:
                     "Role": s.get("role", s.get("how_to_enable", "")),
                 }
             )
-        st.dataframe(pd.DataFrame(src_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(src_rows), width="stretch", hide_index=True)
 
         # Overlap & Enrichment & Conflicts
         ov = report.get("overlap_matrix", {})
@@ -92,7 +92,7 @@ def render_details_page() -> None:
         {"Year": 2009, "Event": "Iridium 33 vs Cosmos 2251", "Type": "Accidental Collision", "Altitude": "~789 km", "Impact": "2,000+ debris fragments; both destroyed"},
         {"Year": 2021, "Event": "Cosmos 1408 ASAT Test", "Type": "Fragmentation (ASAT)", "Altitude": "~480 km", "Impact": "1,500+ fragments; ISS crew sheltered"},
     ]
-    st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(history_rows), width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Speed Benchmark: Smart Search (`cKDTree`) vs Brute Force")
@@ -103,12 +103,12 @@ def render_details_page() -> None:
 
     chart_path = DOCS_DIR / "benchmark.png"
     if chart_path.exists():
-        st.image(str(chart_path), use_container_width=True)
+        st.image(str(chart_path), width="stretch")
 
     bench_json = DOCS_DIR / "benchmark_results.json"
     if bench_json.exists():
         bench = json.loads(bench_json.read_text(encoding="utf-8"))
-        st.dataframe(bench.get("benchmarks", []), use_container_width=True, hide_index=True)
+        st.dataframe(bench.get("benchmarks", []), width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Honest Limitations")

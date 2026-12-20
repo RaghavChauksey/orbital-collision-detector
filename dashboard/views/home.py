@@ -116,7 +116,7 @@ def _render_custom_stats_panel(selected_items: list[dict]) -> None:
             neighbors = stats.get("neighbors")
             if isinstance(neighbors, pd.DataFrame) and not neighbors.empty:
                 st.caption("Top 12 closest real tracked objects in the master catalog (28,809 objects):")
-                st.dataframe(neighbors, use_container_width=True, hide_index=True, height=240)
+                st.dataframe(neighbors, width="stretch", hide_index=True, height=240)
 
 
 def render_home_page() -> None:
@@ -249,7 +249,7 @@ def render_home_page() -> None:
         }
         for it in filtered
     ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True, height=500)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, height=500)
 
     # Remove custom materials cleanly
     if custom_items:

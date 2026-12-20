@@ -206,25 +206,44 @@ def _load_clean_gcat() -> tuple[pd.DataFrame, dict]:
 
 
 def _summarize_kelvins_cdm() -> dict:
-    csv_path = find_or_extract_kelvins_csv()
-    if csv_path is None:
+    from src.train_cdm import find_or_extract_kelvins_source
+
+    data_path, source_tag = find_or_extract_kelvins_source()
+    train_csv_path = find_or_extract_kelvins_csv()
+    if data_path is None:
         return {
             "source": "ESA Kelvins CDM Dataset",
             "status": "missing",
             "rows_raw": 0,
             "rows_clean": 0,
         }
-    cols = pd.read_csv(csv_path, usecols=["event_id", "time_to_tca", "risk", "miss_distance"])
+
+    is_gz = str(data_path).endswith(".gz")
+    cols = pd.read_csv(
+        data_path,
+        compression="gzip" if is_gz else None,
+        usecols=["event_id", "time_to_tca", "risk", "miss_distance"],
+    )
+    train_csv_rows = 0
+    if train_csv_path is not None and train_csv_path != data_path:
+        train_csv_rows = int(len(pd.read_csv(train_csv_path, usecols=["event_id"])))
+
     return {
-        "source": "ESA Kelvins CDM Dataset",
+        "source": "ESA Kelvins CDM Dataset (2015–2019)",
         "status": "connected",
         "auth_required": False,
         "role": "Real Conjunction Data Messages with covariances & risk labels (ML training)",
+        "training_file": str(data_path.name),
+        "training_source_tag": source_tag,
         "rows_raw": int(len(cols)),
         "rows_clean": int(len(cols)),
         "unique_events": int(cols["event_id"].nunique()),
+        "competition_train_csv_rows": train_csv_rows,
         "high_risk_cdms_pct": round(float((cols["risk"] >= -6.0).mean() * 100.0), 2),
-        "join_key_note": "Anonymized event_id (cannot join directly to NORAD IDs; used for ML training).",
+        "join_key_note": (
+            "ML trains on full raw_data_2015-2019.gz (199k CDMs; train_data.csv is the 162k competition subset). "
+            "Anonymized event_id cannot join directly to CelesTrak NORAD IDs."
+        ),
     }
 
 

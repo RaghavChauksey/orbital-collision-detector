@@ -10,7 +10,8 @@ from typing import Any
 import requests
 import streamlit as st
 
-API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+_raw_api_url = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").strip().rstrip("/")
+API_BASE_URL = _raw_api_url if _raw_api_url.startswith(("http://", "https://")) else f"http://{_raw_api_url}"
 DOCS_DIR = Path(__file__).resolve().parent.parent / "docs"
 
 

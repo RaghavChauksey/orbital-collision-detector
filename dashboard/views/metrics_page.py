@@ -26,7 +26,10 @@ def render_metrics_page() -> None:
         f"**Dataset used:** {dataset_name}  \n"
         f"**Split method:** Strict **time-based split** (train on earlier events, test on later future events — never random).  \n"
         f"**Events:** {report.get('n_events_total', report.get('n_total', 0)):,} total · "
-        f"Test set high-risk rate: **{100 * report.get('test_positive_rate', 0):.2f}%**"
+        f"Test set high-risk rate: **{100 * report.get('test_positive_rate', 0):.2f}%**  \n"
+        f"**Why two models exist in this app:** Public CelesTrak TLEs have no covariance data, so the **live 3D Map** uses a "
+        f"*TLE screening model* (coarse → ≤ 5 km refinement), while **this page** evaluates *collision-probability models* "
+        f"on real anonymized **ESA Kelvins CDMs** (with real covariances)."
     )
 
     # Ordered model lineup table
@@ -59,7 +62,7 @@ def render_metrics_page() -> None:
     table_df = pd.DataFrame(rows)
 
     st.subheader("Model Lineup Comparison (in Order)")
-    st.dataframe(table_df, use_container_width=True, hide_index=True)
+    st.dataframe(table_df, width="stretch", hide_index=True)
 
     # Honest gain over baseline
     gains = report.get("gain_over_baseline", {})
@@ -116,7 +119,7 @@ def render_metrics_page() -> None:
                 }
             )
             sdf["Matched?"] = sdf["Matched?"].map(lambda x: "✅ Match" if x else "❌ Miss")
-            st.dataframe(sdf, use_container_width=True, hide_index=True, height=260)
+            st.dataframe(sdf, width="stretch", hide_index=True, height=260)
 
     # 1M+ real screening scale check
     import json
@@ -162,7 +165,7 @@ def render_metrics_page() -> None:
             height=380,
             margin=dict(l=20, r=20, t=20, b=60),
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width="stretch")
 
     with c_right:
         st.subheader("Calibration Curve (Honest Probabilities)")
@@ -203,7 +206,7 @@ def render_metrics_page() -> None:
             height=380,
             margin=dict(l=20, r=20, t=20, b=60),
         )
-        st.plotly_chart(fig_cal, use_container_width=True)
+        st.plotly_chart(fig_cal, width="stretch")
 
     # LightGBM Feature Importances
     feat_imp = report.get("feature_importance", {})
@@ -230,7 +233,7 @@ def render_metrics_page() -> None:
             margin=dict(l=20, r=20, t=10, b=20),
             xaxis_title="Importance Score",
         )
-        st.plotly_chart(fig_imp, use_container_width=True)
+        st.plotly_chart(fig_imp, width="stretch")
 
     # Plain-English Glossary
     with st.expander("What do these metrics mean in plain English?", expanded=True):
@@ -240,5 +243,7 @@ def render_metrics_page() -> None:
             "- **Precision@50:** Out of the top 50 highest-risk alerts the model sends to operators, what fraction are truly high-risk?\n"
             "- **Recall (High-Risk):** Out of all truly dangerous events, what fraction did the model actually catch?\n"
             "- **Brier Score & Calibration Curve:** Do the model's percentage scores act like **real probabilities**? If it says `20%` risk for 10 events, about 2 should actually be high-risk. Lower Brier score = better calibrated.\n"
-            "- **Why NOT Accuracy?** Because in real spaceflight almost every alert is safe. A lazy model that says *\"Safe!\"* 100% of the time gets ~95%+ accuracy while missing every single real collision!"
+            "- **Why NOT Accuracy?** Because in real spaceflight almost every alert is safe. A lazy model that says *\"Safe!\"* 100% of the time gets ~96%+ accuracy while missing every single real collision!\n"
+            "- **Baseline trade-off:** The physics `Pc` baseline catches **92.5%** of dangerous events (`recall`), **but** only **44%** of its top-50 alerts are truly high-risk (heavy false-alarm fatigue). Calibrated LightGBM/XGBoost keeps **93.5% recall** while jumping top-50 precision to **80%–86%**.\n"
+            "- **Why did GRU underperform LightGBM/XGBoost?** With only **8,465** training events (~**265** positives), regularized gradient-boosted trees naturally beat sequence neural nets on noisy tabular features — GRU is kept honestly as a benchmark comparison (`0.5931` vs `0.7546` PR-AUC)."
         )

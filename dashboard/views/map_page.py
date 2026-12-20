@@ -355,7 +355,12 @@ def render_map_page() -> None:
     st.title("3D Orbit Map & Close Calls")
     st.write(
         "Real Earth surface view rotated to match the exact **collision time**. "
-        "Pick **any 2 objects** to track live, or toggle debris/satellites in the close-calls table below."
+        "Pick **any 2 objects** to track live (up to 7 days), or toggle debris/satellites in the close-calls table below."
+    )
+    st.caption(
+        "**Model note:** Risk scores on this live map come from our **TLE Screening XGBoost** "
+        "(predicts whether a coarse pass refines to ≤ 5 km from public TLEs — *screening accuracy*, not collision prediction). "
+        "See **📊 Model Metrics** for collision-probability models trained on real ESA CDMs with covariances."
     )
 
     # Load user-added custom materials once so they can be picked right inside Track ANY 2 Objects
@@ -429,7 +434,7 @@ def render_map_page() -> None:
         sel_a = pc1.selectbox("Object 1", options=opts_a, format_func=_fmt_option, index=0, key="pair_sel_a") if opts_a else None
         default_b_idx = 1 if len(opts_b) > 1 else 0
         sel_b = pc2.selectbox("Object 2", options=opts_b, format_func=_fmt_option, index=default_b_idx, key="pair_sel_b") if opts_b else None
-        compare_clicked = pc3.button("Track Pair", type="primary", use_container_width=True)
+        compare_clicked = pc3.button("Track Pair", type="primary", width="stretch")
 
         if compare_clicked and sel_a and sel_b:
             if _option_key(sel_a) == _option_key(sel_b):
@@ -506,7 +511,7 @@ def render_map_page() -> None:
                 )
         left, right = st.columns([2.25, 1.0])
         with left:
-            st.plotly_chart(fig_c, use_container_width=True)
+            st.plotly_chart(fig_c, width="stretch")
         with right:
             st.subheader("Custom Pair Comparison")
             if h_gap <= 25.0:
@@ -567,7 +572,7 @@ def render_map_page() -> None:
                 show_ground_pin=True,
                 show_atmosphere=True,
             )
-            st.plotly_chart(fig_pair, use_container_width=True)
+            st.plotly_chart(fig_pair, width="stretch")
         with right:
             st.subheader("Custom Pair Result")
             if custom_pair.get("accuracy_warning"):
@@ -691,7 +696,7 @@ def render_map_page() -> None:
 
     selection = st.dataframe(
         nice_df,
-        use_container_width=True,
+        width="stretch",
         height=230,
         on_select="rerun",
         selection_mode="single-row",
@@ -727,7 +732,7 @@ def render_map_page() -> None:
             show_atmosphere=show_atmo,
             custom_items=custom_to_plot if show_custom else None,
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     with right:
         st.subheader("Close Call Summary")
