@@ -75,6 +75,17 @@ Complete summary of all features, data integrations, model upgrades, UI redesign
 - Fixed `float32` overflow/infinity values from extreme ESA Kelvins covariance sentinels and pandas Copy-on-Write read-only array assignment in `src/train_cdm.py`.
 - Fixed CelesTrak `403` rate-limit dropping cached `active.tle` by adding stale-cache fallback in `src/ingest.py`.
 
-## 6. Verification
+## 6. Final Polish & Calibration (Late Update)
+- **Calibrated Risk Tiers (`src/materials.py`, `api/main.py`, `dashboard/views/home.py`):**
+  - Updated `risk_level_from_prob` to NASA/ESA-inspired thresholds: **`High`** (`Pc >= 0.01%` / `1 in 10,000` or miss `<= 0.5 km`), **`Watch`** (`0.0001%–0.01%` or miss `<= 5.0 km`), **`Safe`** (`< 0.0001%` and miss `> 5.0 km`).
+  - Balanced default Home Material List (verified live: `61 High`, `97 Watch`, `92 Safe`) and updated KPI cards + threshold legend.
+- **Simplified Home Screen (`dashboard/views/home.py`):** Removed the 4-option radio bar so Home always displays the clean Material List.
+- **Custom Materials in 2-Object Tracker (`dashboard/views/map_page.py`):** User-added custom materials now appear at the top of both **Object 1** and **Object 2** dropdowns (supports Custom-vs-Custom, Custom-vs-Real, and Real-vs-Real comparisons).
+- **7-Day Local Look-Ahead Cap (`api/schemas.py`, `api/main.py`, `dashboard/views/map_page.py`):**
+  - Capped live pair analysis to **`168 hrs` (7 days max)** matching reliable SGP4 TLE accuracy windows (`169 hrs` returns HTTP `422`).
+  - 2-stage coarse → fine search with top-5 local minima + Brent TCA refinement runs locally in **`153.8 ms`** for a full 7-day scan.
+
+## 7. Verification
 - **Unit & API tests (`tests/`):** Added `test_geo.py`, `test_materials.py`, `test_merge.py`, and expanded `test_api.py`. Full suite: **36/36 passed** (`pytest -q`).
-- **Streamlit `AppTest`:** Verified all 4 pages and all 4 Home custom-material view modes render with **0 exceptions**.
+- **Streamlit `AppTest`:** Verified all 4 pages, Home cleanup (`0` radio bars), and custom-vs-custom `Track Pair` render with **0 exceptions**.
+- **Live API check:** `HOME 250 RISK COUNTS: {'High': 61, 'Watch': 97, 'Safe': 92}`, `7-day pair analysis: 200 OK (153.8 ms)`, `169 hrs: 422`.

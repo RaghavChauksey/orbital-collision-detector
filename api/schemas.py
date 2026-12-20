@@ -125,7 +125,7 @@ class CatalogSummaryItem(BaseModel):
 class PairAnalysisRequest(BaseModel):
     norad_a: int
     norad_b: int
-    hours: float = Field(default=24.0, ge=1.0, le=72.0)
+    hours: float = Field(default=24.0, ge=1.0, le=168.0, description="Look-ahead window up to 168 hrs (7 days)")
 
 
 class PairAnalysisResponse(BaseModel):
@@ -136,6 +136,8 @@ class PairAnalysisResponse(BaseModel):
     name_b: str
     type_b: str
     window_hours: float
+    step_seconds_used: float = 60.0
+    accuracy_warning: str | None = None
     tca_utc: str
     miss_distance_km: float
     relative_velocity_km_s: float

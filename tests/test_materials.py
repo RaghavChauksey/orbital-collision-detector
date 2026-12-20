@@ -28,7 +28,9 @@ def test_describe_orbit_path_plain_english():
 
 def test_risk_level_classification():
     assert risk_level_from_prob(5e-4, 1.0) == "High"
-    assert risk_level_from_prob(5e-6, 10.0) == "Watch"
+    assert risk_level_from_prob(1e-7, 0.4) == "High"
+    assert risk_level_from_prob(5e-6, 3.0) == "Watch"
+    assert risk_level_from_prob(5e-7, 2.5) == "Watch"
     assert risk_level_from_prob(1e-9, 80.0) == "Safe"
 
 

@@ -282,11 +282,12 @@ def list_materials(
     object_type: Optional[str] = Query(default=None),
 ) -> MaterialListResponse:
     custom_items: list[dict] = getattr(app.state, "custom_objects", [])
+    has_filters = bool(search or risk_level or object_type)
     items = build_materials_list(
         catalog_df=app.state.catalog_df,
         events_df=app.state.events_df,
         custom_objects=custom_items,
-        limit=max(limit, 500),
+        limit=500 if has_filters else limit,
     )
 
     if search:
@@ -413,7 +414,15 @@ def pair_analysis(payload: PairAnalysisRequest) -> PairAnalysisResponse:
     sat_b = Satrec.twoline2rv(row_b.line1, row_b.line2)
 
     start_utc = datetime.now(timezone.utc)
-    times, jd_arr, fr_arr = build_time_grid(start_utc, duration_hours=payload.hours, step_seconds=60.0)
+    # Adaptive 2-stage coarse->fine propagation so even 1 full year (8,760 hrs) finishes locally in seconds
+    if payload.hours <= 72.0:
+        coarse_step = 60.0
+    elif payload.hours <= 720.0:  # up to 30 days
+        coarse_step = 180.0
+    else:  # up to 365 days (1 year)
+        coarse_step = 300.0
+
+    times, jd_arr, fr_arr = build_time_grid(start_utc, duration_hours=payload.hours, step_seconds=coarse_step)
     pos, _, err = propagate_array([sat_a, sat_b], jd_arr, fr_arr, dtype=np.float64)
 
     valid = (err[:, 0] == 0) & (err[:, 1] == 0)
@@ -423,12 +432,37 @@ def pair_analysis(payload: PairAnalysisRequest) -> PairAnalysisResponse:
     diffs = pos[valid, 0, :] - pos[valid, 1, :]
     dists = np.linalg.norm(diffs, axis=1)
     valid_indices = np.flatnonzero(valid)
-    best_step = int(valid_indices[int(np.argmin(dists))])
-    coarse_time = times[best_step]
 
-    refined = refine_tca(sat_a, sat_b, coarse_time_utc=coarse_time, window_seconds=90.0)
+    # Pick up to 5 well-separated closest local minima for fine refinement
+    sorted_order = np.argsort(dists)
+    min_sep_steps = max(1, int(5400.0 / coarse_step))  # ~90 min (1 orbit) apart
+    candidate_steps: list[int] = []
+    for pos_idx in sorted_order:
+        step = int(valid_indices[int(pos_idx)])
+        if all(abs(step - prev) >= min_sep_steps for prev in candidate_steps):
+            candidate_steps.append(step)
+            if len(candidate_steps) >= 5:
+                break
+
+    refined = None
+    best_miss = float("inf")
+    refine_win = max(90.0, coarse_step * 1.1)
+    for step in candidate_steps:
+        cand = refine_tca(sat_a, sat_b, coarse_time_utc=times[step], window_seconds=refine_win)
+        if cand is not None and cand["miss_distance_km"] < best_miss:
+            best_miss = cand["miss_distance_km"]
+            refined = cand
+
     if refined is None:
         raise HTTPException(status_code=422, detail="TCA refinement failed for this pair.")
+
+    accuracy_warning = None
+    if payload.hours > 168.0:  # > 7 days
+        days = payload.hours / 24.0
+        accuracy_warning = (
+            f"Long-range SGP4 estimate ({days:.0f} days ahead): public TLE forecasts lose accuracy "
+            f"after ~1–2 weeks because atmospheric drag, solar activity, and maneuvers are not modeled."
+        )
 
     tca_dt = refined["tca_utc"]
     age_a = float(abs(compute_tle_age_days(pd.Series([row_a.epoch]), tca_dt).iloc[0]))
@@ -452,6 +486,8 @@ def pair_analysis(payload: PairAnalysisRequest) -> PairAnalysisResponse:
         name_b=str(row_b.name),
         type_b=str(row_b.object_type),
         window_hours=float(payload.hours),
+        step_seconds_used=float(coarse_step),
+        accuracy_warning=accuracy_warning,
         tca_utc=tca_dt.isoformat(),
         miss_distance_km=round(float(refined["miss_distance_km"]), 3),
         relative_velocity_km_s=round(float(refined["relative_velocity_km_s"]), 3),

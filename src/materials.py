@@ -57,10 +57,18 @@ def describe_orbit_path(inclination_deg: float, altitude_km: float) -> str:
 
 
 def risk_level_from_prob(prob: float, miss_km: float | None = None) -> str:
-    """Map collision probability (and optional miss distance) to plain-English risk level."""
-    if prob >= 1e-4 or (miss_km is not None and miss_km <= 5.0):
+    """Map collision probability to operational NASA/ESA-inspired plain-English risk tiers.
+
+    - High  (🔴): Pc >= 1e-4  (>= 0.01%, ~1 in 10,000 — NASA red-alert maneuver threshold)
+                  or extremely tight miss <= 0.5 km
+    - Watch (🟡): 1e-6 <= Pc < 1e-4 (0.0001% - 0.01% — ESA monitoring threshold)
+                  or close pass 0.5 - 5.0 km
+    - Safe  (🟢): Pc < 1e-6 and miss > 5.0 km (or no close approach)
+    """
+    p = float(prob)
+    if p >= 1e-4 or (miss_km is not None and miss_km <= 0.5):
         return "High"
-    if prob >= 1e-6 or (miss_km is not None and miss_km <= 15.0):
+    if p >= 1e-6 or (miss_km is not None and miss_km <= 5.0):
         return "Watch"
     return "Safe"
 
@@ -232,16 +240,36 @@ def build_materials_list(
                         prev[2] + cand_cnt,
                     )
 
-    # Prioritize objects with detected close approaches, then fill with notable catalog items
+    # Prioritize objects with detected close approaches, ensuring High, Watch, and Safe are represented
     cat_records = catalog_df.copy()
     cat_records["_has_event"] = cat_records["norad_id"].map(lambda x: 1 if int(x) in stats else 0)
     cat_records["_pc"] = cat_records["norad_id"].map(lambda x: stats[int(x)][0] if int(x) in stats else 0.0)
     cat_records["_miss"] = cat_records["norad_id"].map(lambda x: stats[int(x)][1] if int(x) in stats else 9999.0)
-    cat_records["_is_station"] = (cat_records["object_type"] == "station").astype(int)
-    cat_records = cat_records.sort_values(
-        ["_has_event", "_pc", "_miss", "_is_station"],
-        ascending=[False, False, True, False],
-    ).head(max(0, limit - len(results)))
+    cat_records["_risk"] = [
+        risk_level_from_prob(p, None if m >= 9000.0 else m)
+        for p, m in zip(cat_records["_pc"], cat_records["_miss"])
+    ]
+
+    remaining_slots = max(0, limit - len(results))
+    high_df = cat_records.loc[cat_records["_risk"] == "High"].sort_values(["_pc", "_miss"], ascending=[False, True])
+    watch_df = cat_records.loc[cat_records["_risk"] == "Watch"].sort_values(["_pc", "_miss"], ascending=[False, True])
+    safe_df = cat_records.loc[cat_records["_risk"] == "Safe"].sort_values(["_has_event", "_pc", "_miss"], ascending=[False, False, True])
+
+    # Include High items first, then a balanced sample of Watch and Safe so all 3 levels show clearly
+    if remaining_slots >= 60:
+        n_high = min(len(high_df), max(20, int(remaining_slots * 0.35)))
+        n_watch = min(len(watch_df), max(20, int(remaining_slots * 0.40)))
+        n_safe = min(len(safe_df), max(0, remaining_slots - n_high - n_watch))
+        chosen_parts = [high_df.head(n_high), watch_df.head(n_watch), safe_df.head(n_safe)]
+        cat_records = pd.concat(chosen_parts, ignore_index=True)
+        # Fill any leftover slots from remaining watch/safe rows
+        if len(cat_records) < remaining_slots:
+            used_ids = set(cat_records["norad_id"].tolist())
+            extra = pd.concat([high_df, watch_df, safe_df], ignore_index=True)
+            extra = extra.loc[~extra["norad_id"].isin(used_ids)].head(remaining_slots - len(cat_records))
+            cat_records = pd.concat([cat_records, extra], ignore_index=True)
+    else:
+        cat_records = pd.concat([high_df, watch_df, safe_df], ignore_index=True).head(remaining_slots)
 
     for row in cat_records.itertuples(index=False):
         nid = int(row.norad_id)

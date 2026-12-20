@@ -138,7 +138,7 @@ def run_pair_analysis(norad_a: int, norad_b: int, hours: float = 24.0) -> dict[s
     resp = requests.post(
         f"{API_BASE_URL}/pair-analysis",
         json={"norad_a": int(norad_a), "norad_b": int(norad_b), "hours": float(hours)},
-        timeout=30,
+        timeout=90,
     )
     resp.raise_for_status()
     return resp.json()

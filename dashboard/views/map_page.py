@@ -19,7 +19,7 @@ from dashboard.shared import (
     run_pair_analysis,
     search_catalog,
 )
-from src.custom_viz import add_custom_materials_to_figure
+from src.custom_viz import add_custom_materials_to_figure, compute_custom_collision_stats
 from src.geo import describe_ground_point, teme_to_ecef
 
 EARTH_RADIUS_KM = 6371.0
@@ -358,46 +358,111 @@ def render_map_page() -> None:
         "Pick **any 2 objects** to track live, or toggle debris/satellites in the close-calls table below."
     )
 
-    # Custom 2-Object Tracker (works across ALL 28,813 tracked objects, even if not in pre-computed table!)
+    # Load user-added custom materials once so they can be picked right inside Track ANY 2 Objects
+    all_custom_items: list[dict] = []
+    try:
+        all_custom_items = [it for it in fetch_materials(limit=250).get("items", []) if it.get("is_custom")]
+    except Exception:
+        all_custom_items = []
+
+    def _merge_search_with_custom(query: str, real_results: list[dict]) -> list[dict]:
+        q = query.strip().lower()
+        custom_opts = []
+        for it in all_custom_items:
+            if not q or q in it["name"].lower() or "custom" in q:
+                custom_opts.append(
+                    {
+                        "id": it["id"],
+                        "norad_id": None,
+                        "name": it["name"],
+                        "object_type": "custom",
+                        "altitude_km": float(it["height_km"]),
+                        "inclination_deg": float(it["inclination_deg"]),
+                        "is_custom": True,
+                        "_raw": it,
+                    }
+                )
+        return custom_opts + real_results
+
+    def _fmt_option(x: dict) -> str:
+        if x.get("is_custom"):
+            return f"⭐ {x['name']} (Custom Material, {x['altitude_km']:.0f} km, {x['inclination_deg']:.1f}°)"
+        return f"{x['name']} ({x['object_type']}, {x['altitude_km']:.0f} km) — #{x['norad_id']}"
+
+    def _option_key(x: dict) -> str:
+        return str(x["id"]) if x.get("is_custom") else f"norad-{x['norad_id']}"
+
+    # Custom 2-Object Tracker (includes ALL 28,813 real objects + YOUR custom-made materials!)
     with st.expander("🎯 Custom Track ANY 2 Objects Side-by-Side", expanded=True):
         st.caption(
-            "Search any satellite, station, rocket body, or debris from all **28,813 tracked objects**. "
-            "We propagate both orbits live and find their exact closest pass over Earth."
+            "Pick **any 2 objects** — including your **⭐ custom materials** or any of the **28,813 real tracked "
+            "satellites/debris** — to compare their paths and collision risk on the 3D Earth."
         )
         sc1, sc2, sc3 = st.columns([2, 2, 1])
-        q_a = sc1.text_input("Search Object 1", value="ISS", placeholder="e.g. ISS, STARLINK, 25544")
-        q_b = sc2.text_input("Search Object 2", value="COSMOS 2251 DEB", placeholder="e.g. COSMOS, FENGYUN, TIANGONG")
-        pair_hours = sc3.selectbox("Look ahead", [12, 24, 48], index=1, format_func=lambda h: f"{h} hrs")
+        q_a = sc1.text_input("Search Object 1", value="", placeholder="e.g. iridium 33, ISS, STARLINK, 25544")
+        q_b = sc2.text_input("Search Object 2", value="", placeholder="e.g. cosmos 2251, FENGYUN, TIANGONG")
+        horizon_options = [
+            (12, "12 hrs"),
+            (24, "24 hrs"),
+            (48, "48 hrs"),
+            (72, "3 days (72 hrs)"),
+            (168, "7 days (max)"),
+        ]
+        pair_hours = sc3.selectbox(
+            "Look ahead",
+            options=[h for h, _ in horizon_options],
+            index=1,
+            format_func=lambda h: dict(horizon_options).get(h, f"{h} hrs"),
+        )
 
-        opts_a, opts_b = [], []
+        raw_a, raw_b = [], []
         try:
-            opts_a = search_catalog(q_a, limit=40)
-            opts_b = search_catalog(q_b, limit=40)
+            raw_a = search_catalog(q_a, limit=40)
+            raw_b = search_catalog(q_b, limit=40)
         except Exception:
-            st.caption("Restart the API server to enable live 2-object search.")
+            st.caption("Restart the API server to enable live real-object search.")
+
+        opts_a = _merge_search_with_custom(q_a, raw_a)
+        opts_b = _merge_search_with_custom(q_b, raw_b)
 
         pc1, pc2, pc3 = st.columns([2, 2, 1])
-        sel_a = pc1.selectbox(
-            "Object 1",
-            options=opts_a,
-            format_func=lambda x: f"{x['name']} ({x['object_type']}, {x['altitude_km']:.0f} km) — #{x['norad_id']}",
-            key="pair_sel_a",
-        ) if opts_a else None
-        sel_b = pc2.selectbox(
-            "Object 2",
-            options=opts_b,
-            format_func=lambda x: f"{x['name']} ({x['object_type']}, {x['altitude_km']:.0f} km) — #{x['norad_id']}",
-            key="pair_sel_b",
-        ) if opts_b else None
+        sel_a = pc1.selectbox("Object 1", options=opts_a, format_func=_fmt_option, index=0, key="pair_sel_a") if opts_a else None
+        default_b_idx = 1 if len(opts_b) > 1 else 0
+        sel_b = pc2.selectbox("Object 2", options=opts_b, format_func=_fmt_option, index=default_b_idx, key="pair_sel_b") if opts_b else None
         compare_clicked = pc3.button("Track Pair", type="primary", use_container_width=True)
 
         if compare_clicked and sel_a and sel_b:
-            if sel_a["norad_id"] == sel_b["norad_id"]:
+            if _option_key(sel_a) == _option_key(sel_b):
                 st.warning("Please pick two different objects to compare.")
+            elif sel_a.get("is_custom") or sel_b.get("is_custom"):
+                # Handle custom-vs-custom OR custom-vs-real cleanly right in the app!
+                with st.spinner("Building custom orbit paths & comparing risk..."):
+                    custom_list = []
+                    real_obj = None
+                    real_orbit = None
+                    for opt in (sel_a, sel_b):
+                        if opt.get("is_custom"):
+                            custom_list.append(opt["_raw"])
+                        else:
+                            real_obj = opt
+                            try:
+                                detail = fetch_object_detail(int(opt["norad_id"]))
+                                real_orbit = detail.get("orbit_track", [])
+                            except Exception:
+                                real_orbit = []
+                    st.session_state["custom_pair_result"] = {
+                        "mode": "with_custom",
+                        "sel_a": sel_a,
+                        "sel_b": sel_b,
+                        "custom_items": custom_list,
+                        "real_obj": real_obj,
+                        "real_orbit": real_orbit,
+                    }
             else:
                 with st.spinner("Propagating both objects & computing closest approach..."):
                     try:
                         res = run_pair_analysis(sel_a["norad_id"], sel_b["norad_id"], hours=pair_hours)
+                        res["mode"] = "real_pair"
                         st.session_state["custom_pair_result"] = res
                     except Exception as exc:
                         st.error(f"Could not analyze pair: {exc}")
@@ -409,6 +474,62 @@ def render_map_page() -> None:
 
     # If user is actively tracking a custom 2-object pair, render it right on the 3D Earth!
     custom_pair = st.session_state.get("custom_pair_result")
+    if custom_pair and custom_pair.get("mode") == "with_custom":
+        a_opt, b_opt = custom_pair["sel_a"], custom_pair["sel_b"]
+        h_gap = abs(float(a_opt["altitude_km"]) - float(b_opt["altitude_km"]))
+        ang_gap = abs(float(a_opt["inclination_deg"]) - float(b_opt["inclination_deg"]))
+        fig_c = _build_realistic_globe(
+            df=pd.DataFrame(),
+            selected_row=None,
+            orbit_a=None,
+            orbit_b=None,
+            enabled_types={"payload", "debris", "station", "rocket_body"},
+            show_orbits=False,
+            show_ground_pin=False,
+            show_atmosphere=True,
+            custom_items=custom_pair["custom_items"],
+        )
+        # Overlay real object orbit ring if one of the two picks is a live catalog object
+        if custom_pair.get("real_obj") and custom_pair.get("real_orbit"):
+            ro = _rotate_orbit_to_ecef(custom_pair["real_orbit"])
+            if ro is not None and not ro.empty:
+                fig_c.add_trace(
+                    go.Scatter3d(
+                        x=ro["ex"],
+                        y=ro["ey"],
+                        z=ro["ez"],
+                        mode="lines",
+                        name=f"Orbit: {custom_pair['real_obj']['name']}",
+                        line=dict(color="#38bdf8", width=4),
+                        hoverinfo="skip",
+                    )
+                )
+        left, right = st.columns([2.25, 1.0])
+        with left:
+            st.plotly_chart(fig_c, use_container_width=True)
+        with right:
+            st.subheader("Custom Pair Comparison")
+            if h_gap <= 25.0:
+                st.error(f"⚠️ **Shared Orbit Shell!** Only **{h_gap:.1f} km** apart in height.")
+            else:
+                st.success(f"✅ Separated by **{h_gap:.1f} km** in height.")
+            st.markdown(f"**Object 1:** {a_opt['name']} (`{a_opt['altitude_km']:.1f} km`, `{a_opt['inclination_deg']:.1f}°`)")
+            st.markdown(f"**Object 2:** {b_opt['name']} (`{b_opt['altitude_km']:.1f} km`, `{b_opt['inclination_deg']:.1f}°`)")
+            st.divider()
+            st.metric("Height Gap", f"{h_gap:.1f} km")
+            st.metric("Path Angle Gap", f"{ang_gap:.1f}°")
+            for cit in custom_pair["custom_items"]:
+                stats = compute_custom_collision_stats(cit, top_n=5)
+                st.markdown(
+                    f"**⭐ {cit['name']}:** Prob `{format_probability_plain(cit['collision_prob'])}` · "
+                    f"Risk `{cit['risk_level']}` · `{stats['shell_total']:,}` objects in ±25 km shell"
+                )
+            st.caption(
+                "Custom materials show circular orbit paths spaced for visibility (no exact launch epoch). "
+                "Pick two real catalog objects for exact sub-second TCA and ground-track pin."
+            )
+        return
+
     if custom_pair:
         tca_dt = pd.Timestamp(custom_pair["tca_utc"]).to_pydatetime()
         xa, ya, za = teme_to_ecef(custom_pair["pos_a_x"], custom_pair["pos_a_y"], custom_pair["pos_a_z"], tca_dt)
@@ -449,6 +570,8 @@ def render_map_page() -> None:
             st.plotly_chart(fig_pair, use_container_width=True)
         with right:
             st.subheader("Custom Pair Result")
+            if custom_pair.get("accuracy_warning"):
+                st.warning(custom_pair["accuracy_warning"])
             st.error(f"📍 **Closest Pass Above:** {custom_pair['over_region']}  \n`{custom_pair['over_coords']}`")
             st.markdown(f"**Object 1:** {custom_pair['name_a']} (`{custom_pair['type_a']}`, `{custom_pair['alt_a_km']} km`)")
             st.markdown(f"**Object 2:** {custom_pair['name_b']} (`{custom_pair['type_b']}`, `{custom_pair['alt_b_km']} km`)")

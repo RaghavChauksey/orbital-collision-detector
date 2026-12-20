@@ -138,12 +138,21 @@ def render_home_page() -> None:
 
     all_items = base_data.get("items", [])
     high_count = sum(1 for it in all_items if str(it["risk_level"]).lower() == "high")
+    watch_count = sum(1 for it in all_items if str(it["risk_level"]).lower() == "watch")
+    safe_count = sum(1 for it in all_items if str(it["risk_level"]).lower() == "safe")
     custom_items = [it for it in all_items if it.get("is_custom")]
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Objects Listed", f"{len(all_items):,}")
-    c2.metric("High Risk", f"{high_count:,}")
-    c3.metric("Your Custom Materials", f"{len(custom_items):,}")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("🔴 High Risk", f"{high_count:,}")
+    c2.metric("🟡 Watch", f"{watch_count:,}")
+    c3.metric("🟢 Safe", f"{safe_count:,}")
+    c4.metric("⭐ Custom Materials", f"{len(custom_items):,}")
+    st.caption(
+        "**How risk levels work (NASA/ESA-inspired):** "
+        "🔴 **High** = ≥ 0.01% (`1 in 10,000`) or miss ≤ 0.5 km · "
+        "🟡 **Watch** = 0.0001%–0.01% or miss ≤ 5 km · "
+        "🟢 **Safe** = < 0.0001% and miss > 5 km"
+    )
 
     st.divider()
 
@@ -199,66 +208,7 @@ def render_home_page() -> None:
                     except Exception as exc:
                         st.error(f"Could not add object: {exc}")
 
-    # Dedicated View Mode selector — choose EXACTLY what to see & hide the rest!
-    if custom_items:
-        st.subheader("What do you want to see?")
-        view_mode = st.radio(
-            "Display mode",
-            options=[
-                "Show All Objects",
-                "Only My Custom Materials (Table + Path + Stats)",
-                "Only Their Path (3D Orbit Rings)",
-                "Only Their Collision Statistics",
-            ],
-            horizontal=True,
-            label_visibility="collapsed",
-        )
-
-        # Checkboxes to pick exactly which custom material(s) to view
-        selected_custom: list[dict] = []
-        if view_mode != "Show All Objects":
-            st.caption("Select which custom material(s) to show (uncheck to hide):")
-            cb_cols = st.columns(min(len(custom_items), 4))
-            for idx, item in enumerate(custom_items):
-                checked = cb_cols[idx % len(cb_cols)].checkbox(
-                    f"⭐ {item['name']} ({item['height_km']:.0f} km)",
-                    value=True,
-                    key=f"home_sel_{item['id']}",
-                )
-                if checked:
-                    selected_custom.append(item)
-
-            if not selected_custom:
-                st.info("Check at least one custom material above to display it.")
-                return
-
-            if view_mode == "Only Their Path (3D Orbit Rings)":
-                st.plotly_chart(_render_custom_path_globe(selected_custom), use_container_width=True)
-                return
-
-            if view_mode == "Only Their Collision Statistics":
-                _render_custom_stats_panel(selected_custom)
-                return
-
-            # "Only My Custom Materials (Table + Path + Stats)"
-            rows = [
-                {
-                    "Name": f"⭐ {it['name']}",
-                    "Type": it["type_label"],
-                    "Height (km)": round(float(it["height_km"]), 1),
-                    "Speed (km/s)": round(float(it["speed_km_s"]), 2),
-                    "Path": it["path"],
-                    "Collision Probability": format_probability_plain(it["collision_prob"]),
-                    "Risk Level": format_risk_badge(it["risk_level"]),
-                }
-                for it in selected_custom
-            ]
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-            st.plotly_chart(_render_custom_path_globe(selected_custom), use_container_width=True)
-            _render_custom_stats_panel(selected_custom)
-            return
-
-    # Default "Show All Objects" Material List
+    # Material List (always shows all objects cleanly)
     f1, f2, f3 = st.columns([2, 1, 1])
     search_q = f1.text_input("Search by name or path", placeholder="e.g. ISS, Starlink, Debris, Polar...")
     risk_filter = f2.selectbox("Risk Level", options=["All", "High", "Watch", "Safe"], index=0)
