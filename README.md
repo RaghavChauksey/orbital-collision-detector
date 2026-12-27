@@ -5,7 +5,7 @@
 ![Tests](https://img.shields.io/badge/pytest-37%20passed-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-> **Live Demo:** `[FILL: deploy on Hugging Face Spaces (Docker, port 7860) or Render]` · [Deploy Guide →](#deploy-free)
+> **Live Demo:** [https://orbital-risk-app.onrender.com](https://orbital-risk-app.onrender.com) *(Render free tier — first load may take ~30–60 s to wake up)* · [Quickstart & Deploy →](#quickstart--deploy-free)
 
 ![Orbital Collision Risk Detector Demo](docs/demo.gif)
 
@@ -100,8 +100,8 @@ docker run -p 7860:7860 orbital-risk-app
 ```
 - **Local dev (2 terminals):** `DATA_DIR=app_data uvicorn api.main:app --port 8000` and `streamlit run dashboard/app.py` (`http://localhost:8501`).
 - **Tests:** `pytest -v` (**37/37 passed**).
-- **Hugging Face Spaces (recommended free host):** Add a second git remote for your Docker Space, and push an `hf-space` branch whose `README.md` prepends the Space YAML header (`sdk: docker`, `app_port: 7860`) — keeps this GitHub README clean.
-- **Render fallback:** Single Docker service via [render.yaml](render.yaml) (note: 512 MB RAM & cold starts).
+- **Live host (Render free tier):** Deployed as a single Docker service via [render.yaml](render.yaml) (probing Streamlit's `/_stcore/health` publicly while `start.sh` checks FastAPI's `/health` internally on `127.0.0.1:8000`). Sleeps after 15 min idle (~30–60 s cold start).
+- **Alternative:** Hugging Face Docker Spaces also works with the same `Dockerfile` (requires HF PRO, $9/mo).
 
 ## Limitations & License
 - Public TLE accuracy is **km-level** and degrades past ~7–14 days (`pair-analysis` capped at **7 days / 168 hrs**, `261.1 ms` at `10 s` step). Not for operational maneuver planning.
