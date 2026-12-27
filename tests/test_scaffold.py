@@ -5,8 +5,9 @@ import config
 
 
 def test_project_directories_exist():
+    # Check tracked directories only (`data/` is gitignored on fresh clones and CI)
     expected = [
-        config.DATA_DIR,
+        config.BASE_DIR / "app_data",
         config.BASE_DIR / "src",
         config.BASE_DIR / "api",
         config.BASE_DIR / "dashboard",
