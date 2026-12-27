@@ -3,9 +3,9 @@
 from pathlib import Path
 import os
 
-# Project paths
+# Project paths (DATA_DIR can be overridden via env var, e.g. DATA_DIR=/app/app_data in Docker)
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
 MODELS_DIR = BASE_DIR / "models"
 DOCS_DIR = BASE_DIR / "docs"
 TEST_FIXTURES_DIR = BASE_DIR / "tests" / "fixtures"
@@ -36,19 +36,25 @@ CACHE_MAX_AGE_HOURS = 24.0
 
 # Propagation defaults (TEME frame, km and km/s)
 EARTH_RADIUS_KM = 6371.0
-PROPAGATION_STEP_SECONDS = 60.0
+PROPAGATION_STEP_SECONDS = 5.0
+# Derived from master catalog: sum of top-2 theoretical perigee speeds = 20.909 km/s (rounded up)
+MAX_REL_SPEED_KM_S = 21.0
 PROPAGATION_CHUNK_MINUTES = 60
 DEFAULT_WINDOW_HOURS = 6.0
 
 # Conjunction detection defaults
 DISTANCE_THRESHOLD_KM = 15.0
 HIGH_RISK_THRESHOLD_KM = 5.0
-TCA_REFINE_WINDOW_SECONDS = 60.0
+TCA_REFINE_WINDOW_SECONDS = 10.0
 
 # Generated artifacts
 EVENTS_PARQUET_PATH = DATA_DIR / "events.parquet"
 CATALOG_PARQUET_PATH = DATA_DIR / "catalog.parquet"
 CUSTOM_OBJECTS_JSON_PATH = DATA_DIR / "custom_objects.json"
+RISK_MODEL_JSON_PATH = DATA_DIR / "risk_model.json"
+RISK_MODEL_FEATURES_PATH = DATA_DIR / "risk_model_features.json"
+SNAPSHOT_META_PATH = DATA_DIR / "snapshot_meta.json"
+MAX_SNAPSHOT_AGE_DAYS = 7.0
 ESA_KELVINS_DIR = DATA_DIR / "esa_kelvins"
 ESA_KELVINS_ZIP_PATH = DATA_DIR / "esa_kelvins.zip"
 MODEL_ARTIFACT_PATH = MODELS_DIR / "risk_model.pkl"

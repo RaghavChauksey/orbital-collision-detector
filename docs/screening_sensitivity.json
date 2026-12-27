@@ -1,0 +1,276 @@
+{
+  "experiment": "Non-Circular Speed-Stratified Screening Recall (1.0s Brent-refined GT, derived v_rel_max=21.0 km/s)",
+  "catalog_subset_objects": 8000,
+  "window_minutes": 8,
+  "target_threshold_km": 15.0,
+  "derived_v_rel_max_analysis": {
+    "top_2_instantaneous_speeds_km_s": [
+      10.178,
+      10.037
+    ],
+    "top_2_instantaneous_objects": [
+      "MOLNIYA 1-52 (NORAD 13012)",
+      "CZ-3B R/B (NORAD 63076)"
+    ],
+    "sum_top_2_instantaneous_km_s": 20.214,
+    "theoretical_top_2_perigee_sum_km_s": 20.909,
+    "max_rel_speed_used_km_s": 21.0
+  },
+  "formula": "r_coarse = target_threshold_km + 0.5 * v_rel_max * step_seconds",
+  "ground_truth_config": "step=1.0s, r=25.5km, Brent-refined miss <= 15.0 km",
+  "ground_truth_true_encounters": 575,
+  "ground_truth_speed_bins": {
+    "slow_<2_km_s": 57,
+    "moderate_2_10_km_s": 265,
+    "fast_>10_km_s": 253
+  },
+  "why_old_recall_shifted_18_to_72_note": "In the first 5,000-object audit vs the later 3,000-object audit, the catalog head ordering concentrated slow co-orbiting constellation/station neighbors (v_rel < 2 km/s) in the first 3,000 rows, which move very little between 60 s snapshots and inflate aggregate recall. Stratifying by relative speed below exposes how badly 60 s misses fast crossing encounters.",
+  "runs": [
+    {
+      "step_s": 60,
+      "coarse_radius_km": 15.0,
+      "candidates": 74,
+      "true_found": 74,
+      "total_true": 575,
+      "recall_pct": 12.9,
+      "recall_wilson_95_pct": [
+        10.4,
+        15.9
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 48,
+          "total": 57,
+          "recall_pct": 84.2,
+          "wilson_95_pct": [
+            72.6,
+            91.5
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 20,
+          "total": 265,
+          "recall_pct": 7.5,
+          "wilson_95_pct": [
+            4.9,
+            11.4
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 6,
+          "total": 253,
+          "recall_pct": 2.4,
+          "wilson_95_pct": [
+            1.1,
+            5.1
+          ]
+        }
+      }
+    },
+    {
+      "step_s": 60,
+      "coarse_radius_km": 20.0,
+      "candidates": 112,
+      "true_found": 86,
+      "total_true": 575,
+      "recall_pct": 15.0,
+      "recall_wilson_95_pct": [
+        12.3,
+        18.1
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 49,
+          "total": 57,
+          "recall_pct": 86.0,
+          "wilson_95_pct": [
+            74.7,
+            92.7
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 27,
+          "total": 265,
+          "recall_pct": 10.2,
+          "wilson_95_pct": [
+            7.1,
+            14.4
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 10,
+          "total": 253,
+          "recall_pct": 4.0,
+          "wilson_95_pct": [
+            2.2,
+            7.1
+          ]
+        }
+      }
+    },
+    {
+      "step_s": 30,
+      "coarse_radius_km": 30.0,
+      "candidates": 504,
+      "true_found": 168,
+      "total_true": 575,
+      "recall_pct": 29.2,
+      "recall_wilson_95_pct": [
+        25.6,
+        33.1
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 57,
+          "total": 57,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            93.7,
+            100.0
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 74,
+          "total": 265,
+          "recall_pct": 27.9,
+          "wilson_95_pct": [
+            22.9,
+            33.6
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 37,
+          "total": 253,
+          "recall_pct": 14.6,
+          "wilson_95_pct": [
+            10.8,
+            19.5
+          ]
+        }
+      }
+    },
+    {
+      "step_s": 15,
+      "coarse_radius_km": 60.0,
+      "candidates": 4127,
+      "true_found": 473,
+      "total_true": 575,
+      "recall_pct": 82.3,
+      "recall_wilson_95_pct": [
+        78.9,
+        85.2
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 57,
+          "total": 57,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            93.7,
+            100.0
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 254,
+          "total": 265,
+          "recall_pct": 95.8,
+          "wilson_95_pct": [
+            92.7,
+            97.7
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 162,
+          "total": 253,
+          "recall_pct": 64.0,
+          "wilson_95_pct": [
+            57.9,
+            69.7
+          ]
+        }
+      }
+    },
+    {
+      "step_s": 10,
+      "coarse_radius_km": 120.0,
+      "candidates": 17234,
+      "true_found": 575,
+      "total_true": 575,
+      "recall_pct": 100.0,
+      "recall_wilson_95_pct": [
+        99.3,
+        100.0
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 57,
+          "total": 57,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            93.7,
+            100.0
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 265,
+          "total": 265,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            98.6,
+            100.0
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 253,
+          "total": 253,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            98.5,
+            100.0
+          ]
+        }
+      }
+    },
+    {
+      "step_s": 5,
+      "coarse_radius_km": 67.5,
+      "candidates": 7144,
+      "true_found": 575,
+      "total_true": 575,
+      "recall_pct": 100.0,
+      "recall_wilson_95_pct": [
+        99.3,
+        100.0
+      ],
+      "by_relative_speed": {
+        "slow_<2_km_s": {
+          "found": 57,
+          "total": 57,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            93.7,
+            100.0
+          ]
+        },
+        "moderate_2_10_km_s": {
+          "found": 265,
+          "total": 265,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            98.6,
+            100.0
+          ]
+        },
+        "fast_>10_km_s": {
+          "found": 253,
+          "total": 253,
+          "recall_pct": 100.0,
+          "wilson_95_pct": [
+            98.5,
+            100.0
+          ]
+        }
+      }
+    }
+  ]
+}

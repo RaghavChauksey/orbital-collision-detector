@@ -2,22 +2,24 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    DATA_DIR=/app/app_data \
+    API_BASE_URL=http://127.0.0.1:8000 \
+    PORT=7860
 
 WORKDIR /app
 
-# Install runtime dependencies first for better layer caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-deploy.txt .
+RUN pip install --no-cache-dir -r requirements-deploy.txt
 
-# Copy application source (data/ and secrets excluded by .dockerignore)
-COPY config.py ./
+COPY config.py start.sh ./
+RUN chmod +x /app/start.sh
 COPY src/ ./src/
 COPY api/ ./api/
 COPY dashboard/ ./dashboard/
-RUN mkdir -p /app/data /app/models
+COPY docs/ ./docs/
+COPY app_data/ ./app_data/
 
-EXPOSE 8000 8501
+EXPOSE 7860
 
-# Default command runs the FastAPI service (overridden for dashboard in docker-compose.yml)
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/app/start.sh"]

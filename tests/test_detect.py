@@ -4,7 +4,13 @@ from datetime import timezone
 import numpy as np
 
 import config
-from src.detect import brute_force_pairs, detect_conjunctions, kdtree_pairs, refine_tca
+from src.detect import (
+    brute_force_pairs,
+    detect_conjunctions,
+    kdtree_pairs,
+    refine_tca,
+    safe_coarse_radius_km,
+)
 from src.ingest import build_satrecs, parse_tle_file
 
 SAMPLE_TLE = config.TEST_FIXTURES_DIR / "sample.tle"
@@ -56,3 +62,10 @@ def test_detect_conjunctions_same_object_returns_zero_miss():
     assert len(events) == 1
     assert events.iloc[0]["miss_distance_km"] < 0.01
     assert int(events.iloc[0]["norad_a"]) < int(events.iloc[0]["norad_b"])
+
+
+def test_safe_coarse_radius_formula():
+    # At 15 km/s head-on relative speed, 5 s step has 37.5 km half-step motion -> 15 + 37.5 = 52.5 km
+    assert safe_coarse_radius_km(15.0, 5.0, 15.0) == 52.5
+    assert safe_coarse_radius_km(15.0, 60.0, 15.0) == 465.0
+    assert safe_coarse_radius_km(15.0, 10.0, 15.0) == 90.0

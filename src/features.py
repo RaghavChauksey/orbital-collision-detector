@@ -116,3 +116,20 @@ def time_based_split(
     train_df = ordered.iloc[:split_idx].drop(columns=["_sort_ts"]).reset_index(drop=True)
     test_df = ordered.iloc[split_idx:].drop(columns=["_sort_ts"]).reset_index(drop=True)
     return train_df, test_df
+
+
+def pair_grouped_split(
+    df: pd.DataFrame,
+    test_fraction: float = 0.25,
+    random_state: int = 42,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Group split by canonical object pair (norad_a, norad_b) so zero pairs leak across splits."""
+    if df.empty or "norad_a" not in df.columns or "norad_b" not in df.columns:
+        return time_based_split(df, test_fraction=test_fraction)
+
+    from sklearn.model_selection import GroupShuffleSplit
+
+    groups = df["norad_a"].astype(str) + "_" + df["norad_b"].astype(str)
+    gss = GroupShuffleSplit(n_splits=1, test_size=test_fraction, random_state=random_state)
+    train_idx, test_idx = next(gss.split(df, groups=groups))
+    return df.iloc[train_idx].reset_index(drop=True), df.iloc[test_idx].reset_index(drop=True)

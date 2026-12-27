@@ -13,6 +13,7 @@ from dashboard.shared import (
     fetch_materials,
     format_probability_plain,
     format_risk_badge,
+    render_snapshot_banner,
 )
 from dashboard.views.map_page import _build_atmosphere_mesh, _build_textured_earth
 from src.custom_viz import add_custom_materials_to_figure, compute_custom_collision_stats
@@ -125,6 +126,7 @@ def render_home_page() -> None:
         "Track real satellites, debris, and your own **custom materials** — view everything together, "
         "or focus on **just your material**, **just its path**, or **just its collision statistics**."
     )
+    render_snapshot_banner()
 
     try:
         with st.spinner("Loading tracked space objects..."):

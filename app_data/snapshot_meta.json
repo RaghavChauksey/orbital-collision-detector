@@ -1,0 +1,9 @@
+{
+  "snapshot_date_utc": "2026-12-22T20:24:51.718175+00:00",
+  "bundle_built_at_utc": "2026-12-27T16:50:40.710657+00:00",
+  "catalog_count": 28809,
+  "events_count": 3200,
+  "max_recommended_age_days": 7,
+  "model_file": "risk_model.json",
+  "model_name": "xgboost"
+}

@@ -1,19 +1,30 @@
 {
-  "split": "time_based",
+  "role": "learned_prefilter_experiment",
+  "framing_note": "Predicts whether a coarse screening hit refines to <= 5 km. Because Brent refinement computes miss distance exactly and prevalence is high (PR-AUC floor equals positive rate), this model is framed strictly as a learned pre-filter experiment, not collision prediction.",
+  "split": "pair_grouped",
+  "pair_leakage_audit": {
+    "total_unique_pairs": 2445,
+    "chron_train_pairs": 1888,
+    "chron_test_pairs": 693,
+    "chron_overlap_pairs": 136,
+    "chron_test_rows_seen_in_train": 203,
+    "chron_test_rows_overlap_pct": 25.4,
+    "pair_grouped_overlap_pairs": 0
+  },
   "test_fraction": 0.25,
   "high_risk_threshold_km": 5.0,
-  "n_total": 4800,
-  "n_train": 3600,
-  "n_test": 1200,
-  "train_positive_rate": 0.2917,
-  "test_positive_rate": 0.2908,
+  "n_total": 3200,
+  "n_train": 2407,
+  "n_test": 793,
+  "train_positive_rate": 0.6822,
+  "test_positive_rate": 0.686,
   "train_time_range": [
-    "2026-12-20 15:59:00.005499+00:00",
-    "2026-12-21 00:59:07.494501+00:00"
+    "2026-12-22 08:59:50.006281+00:00",
+    "2026-12-22 19:45:09.993719+00:00"
   ],
   "test_time_range": [
-    "2026-12-21 00:59:07.494501+00:00",
-    "2026-12-21 04:00:59.994501+00:00"
+    "2026-12-22 08:59:50.006281+00:00",
+    "2026-12-22 19:45:09.993719+00:00"
   ],
   "features": [
     "coarse_miss_km",
@@ -38,37 +49,37 @@
   "selected_model": "xgboost",
   "models": {
     "rule_based": {
-      "roc_auc": 0.8456,
-      "pr_auc": 0.811,
-      "recall_high_risk": 0.5473,
+      "roc_auc": 0.8882,
+      "pr_auc": 0.9562,
+      "recall_high_risk": 0.6765,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     },
     "logistic_regression": {
-      "roc_auc": 0.9277,
-      "pr_auc": 0.8754,
-      "recall_high_risk": 0.8424,
+      "roc_auc": 0.9183,
+      "pr_auc": 0.9656,
+      "recall_high_risk": 0.7849,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     },
     "xgboost": {
-      "roc_auc": 0.9425,
-      "pr_auc": 0.894,
-      "recall_high_risk": 0.8195,
+      "roc_auc": 0.9588,
+      "pr_auc": 0.9812,
+      "recall_high_risk": 0.8272,
       "precision_at_20": 1.0,
       "precision_at_50": 1.0
     }
   },
   "top_xgb_features": {
-    "alt_diff_km": 0.3847,
-    "coarse_miss_km": 0.173,
-    "relative_velocity_km_s": 0.0562,
-    "crossing_angle_deg": 0.0532,
-    "inc_diff_deg": 0.0402,
-    "type_a_enc": 0.0363,
-    "mean_motion_diff": 0.0295,
-    "ecc_b": 0.0276,
-    "alt_a_km": 0.0272,
-    "tle_age_b_days": 0.0264
+    "coarse_miss_km": 0.4415,
+    "alt_diff_km": 0.1508,
+    "crossing_angle_deg": 0.0499,
+    "relative_velocity_km_s": 0.0483,
+    "inc_diff_deg": 0.0342,
+    "mean_motion_diff": 0.0298,
+    "tle_age_b_days": 0.029,
+    "ecc_b": 0.029,
+    "inc_b_deg": 0.029,
+    "ecc_a": 0.0288
   }
 }

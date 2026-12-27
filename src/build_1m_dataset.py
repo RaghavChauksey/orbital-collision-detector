@@ -146,7 +146,8 @@ def build_1m_screening_encounters(
     train_s = time.perf_counter() - t_train
 
     report = {
-        "dataset": "Real CelesTrak 28,809-object propagated screening encounters (no fabricated collisions)",
+        "dataset": "Scale test only — real CelesTrak 28,809-object propagated screening encounters (repeating pairs across timesteps; not independent events or confirmed collisions)",
+        "purpose": "scale_test_only",
         "total_rows": int(len(df)),
         "size_mb": round(output_path.stat().st_size / 1e6, 2),
         "threshold_km": threshold_km,
@@ -158,9 +159,8 @@ def build_1m_screening_encounters(
         "lgbm_roc_auc": round(float(roc_auc_score(y_te, probs)), 4),
         "lgbm_pr_auc": round(float(average_precision_score(y_te, probs)), 4),
         "note": (
-            "1M+ real pairwise geometry encounters computed from real CelesTrak TLEs "
-            "(predicting near_miss <= 10 km from geometry alone, excluding distance_km). "
-            "Not historical confirmed crashes."
+            "SCALE TEST ONLY: 1.05M+ rows repeat the same co-orbiting pairs across consecutive timesteps, "
+            "so ML metrics here are NOT valid generalization benchmarks — they only demonstrate cKDTree + LightGBM throughput at 1M+ rows."
         ),
     }
     SCALE_METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)

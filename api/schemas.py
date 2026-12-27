@@ -11,6 +11,9 @@ class HealthResponse(BaseModel):
     model_name: str
     events_count: int
     catalog_count: int
+    snapshot_date_utc: str | None = None
+    snapshot_age_days: float | None = None
+    snapshot_stale: bool = False
 
 
 class ConjunctionEvent(BaseModel):

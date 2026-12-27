@@ -15,7 +15,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 import config
-from src.features import FEATURE_COLUMNS, add_features, time_based_split
+from src.features import FEATURE_COLUMNS, add_features, pair_grouped_split, time_based_split
 
 
 def precision_at_k(y_true: np.ndarray, y_score: np.ndarray, k: int = 20) -> float:
@@ -75,7 +75,29 @@ def train_and_compare(
     if "high_risk" not in df.columns:
         raise ValueError("Dataset must contain 'high_risk' target column.")
 
-    train_df, test_df = time_based_split(df, test_fraction=test_fraction, time_col="tca_utc")
+    # Measure pair overlap under naive chronological split, then train on strict pair-grouped split
+    chron_tr, chron_te = time_based_split(df, test_fraction=test_fraction, time_col="tca_utc")
+    leakage_audit = {}
+    if "norad_a" in df.columns and "norad_b" in df.columns:
+        tr_p = set(zip(chron_tr["norad_a"], chron_tr["norad_b"]))
+        te_p = set(zip(chron_te["norad_a"], chron_te["norad_b"]))
+        te_seen = int(sum((a, b) in tr_p for a, b in zip(chron_te["norad_a"], chron_te["norad_b"])))
+        leakage_audit = {
+            "total_unique_pairs": int(len(tr_p | te_p)),
+            "chron_train_pairs": int(len(tr_p)),
+            "chron_test_pairs": int(len(te_p)),
+            "chron_overlap_pairs": int(len(tr_p & te_p)),
+            "chron_test_rows_seen_in_train": te_seen,
+            "chron_test_rows_overlap_pct": round(100.0 * te_seen / max(len(chron_te), 1), 1),
+        }
+        train_df, test_df = pair_grouped_split(df, test_fraction=test_fraction, random_state=42)
+        split_name = "pair_grouped"
+        leakage_audit["pair_grouped_overlap_pairs"] = int(
+            len(set(zip(train_df["norad_a"], train_df["norad_b"])) & set(zip(test_df["norad_a"], test_df["norad_b"])))
+        )
+    else:
+        train_df, test_df = chron_tr, chron_te
+        split_name = "time_based"
     X_train = train_df[FEATURE_COLUMNS].fillna(0.0).to_numpy(dtype=np.float32)
     y_train = train_df["high_risk"].to_numpy(dtype=int)
     X_test = test_df[FEATURE_COLUMNS].fillna(0.0).to_numpy(dtype=np.float32)
@@ -141,7 +163,14 @@ def train_and_compare(
         }
 
     report = {
-        "split": "time_based",
+        "role": "learned_prefilter_experiment",
+        "framing_note": (
+            "Predicts whether a coarse screening hit refines to <= 5 km. Because Brent refinement computes "
+            "miss distance exactly and prevalence is high (PR-AUC floor equals positive rate), this model "
+            "is framed strictly as a learned pre-filter experiment, not collision prediction."
+        ),
+        "split": split_name,
+        "pair_leakage_audit": leakage_audit,
         "test_fraction": test_fraction,
         "high_risk_threshold_km": high_risk_threshold_km,
         "n_total": int(len(df)),
@@ -197,8 +226,27 @@ def train_and_compare(
     return report
 
 
-def load_model_bundle(model_path: Path = config.MODEL_ARTIFACT_PATH) -> dict | None:
-    """Load persisted model bundle if available."""
+def load_model_bundle(
+    model_path: Path = config.MODEL_ARTIFACT_PATH,
+    json_model_path: Path = config.RISK_MODEL_JSON_PATH,
+    json_features_path: Path = config.RISK_MODEL_FEATURES_PATH,
+) -> dict | None:
+    """Load portable XGBoost JSON bundle first (no pickle), falling back to local .pkl."""
+    jp = Path(json_model_path)
+    fp = Path(json_features_path)
+    if jp.exists() and fp.exists():
+        meta = json.loads(fp.read_text(encoding="utf-8"))
+        clf = XGBClassifier()
+        clf.load_model(str(jp))
+        return {
+            "model_name": meta.get("model_name", "xgboost"),
+            "model": clf,
+            "feature_columns": meta.get("feature_columns", FEATURE_COLUMNS),
+            "high_risk_threshold_km": meta.get("high_risk_threshold_km", config.HIGH_RISK_THRESHOLD_KM),
+            "metrics": meta.get("metrics", {}),
+            "format": "xgboost_json",
+        }
+
     path = Path(model_path)
     if not path.exists():
         return None

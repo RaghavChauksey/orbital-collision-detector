@@ -16,6 +16,11 @@ from pathlib import Path
 import json
 import numpy as np
 import pandas as pd
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 import config
 from src.sources.esa_discos import fetch_discos_objects

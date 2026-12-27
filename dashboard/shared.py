@@ -125,6 +125,27 @@ def format_risk_badge(level: str) -> str:
     return "🟢 Safe"
 
 
+def render_snapshot_banner() -> None:
+    """Display the TLE snapshot date and warn loudly when TLE age passes 7 days."""
+    try:
+        health = fetch_health()
+    except Exception:
+        return
+    snap_date = health.get("snapshot_date_utc")
+    age_days = health.get("snapshot_age_days")
+    if not snap_date:
+        return
+    short_date = str(snap_date)[:10]
+    age_txt = f"{age_days:.1f} days old" if age_days is not None else "age unknown"
+    if health.get("snapshot_stale"):
+        st.warning(
+            f"⚠️ **Stale TLE snapshot (`{short_date}`, {age_txt}):** Public TLE forecasts degrade beyond "
+            f"7 days. Refresh locally with `python -m src.build_dataset && python scripts/make_app_bundle.py`."
+        )
+    else:
+        st.caption(f"Catalog snapshot date (UTC): **`{short_date}`** ({age_txt} · {health.get('catalog_count', 0):,} objects)")
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def search_catalog(query: str = "", object_type: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     params: dict[str, Any] = {"q": query, "limit": limit}

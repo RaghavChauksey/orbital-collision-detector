@@ -106,6 +106,11 @@ def test_health_endpoint():
         assert body["events_count"] == 2
         assert body["catalog_count"] == 4
 
+        # Fails loudly (503) when runtime catalog is empty/missing
+        app.state.catalog_df = pd.DataFrame()
+        bad = client.get("/health")
+        assert bad.status_code == 503
+
 
 def test_conjunctions_filters_and_validation():
     with TestClient(app) as client:

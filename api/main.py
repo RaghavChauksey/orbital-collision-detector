@@ -73,6 +73,18 @@ def _load_app_state(app: FastAPI) -> None:
     app.state.catalog_index = catalog_index
     app.state.custom_objects = load_custom_objects(config.CUSTOM_OBJECTS_JSON_PATH)
 
+    snapshot_date_utc: str | None = None
+    if config.SNAPSHOT_META_PATH.exists():
+        try:
+            meta = json.loads(config.SNAPSHOT_META_PATH.read_text(encoding="utf-8"))
+            snapshot_date_utc = meta.get("snapshot_date_utc")
+        except Exception:
+            snapshot_date_utc = None
+    elif not catalog_df.empty and "epoch" in catalog_df.columns:
+        max_ep = pd.to_datetime(catalog_df["epoch"], utc=True).max()
+        snapshot_date_utc = max_ep.isoformat() if pd.notna(max_ep) else None
+    app.state.snapshot_date_utc = snapshot_date_utc
+
 
 def _row_to_event(row: dict) -> ConjunctionEvent:
     return ConjunctionEvent(
@@ -147,12 +159,34 @@ app = FastAPI(
 def health() -> HealthResponse:
     events_df: pd.DataFrame = app.state.events_df
     catalog_df: pd.DataFrame = app.state.catalog_df
+    if catalog_df.empty or len(catalog_df) == 0:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Runtime bundle missing or catalog empty (DATA_DIR={config.DATA_DIR}).",
+        )
+
+    snap_str: str | None = getattr(app.state, "snapshot_date_utc", None)
+    snap_age_days: float | None = None
+    snap_stale = False
+    if snap_str:
+        snap_dt = pd.Timestamp(snap_str)
+        if snap_dt.tzinfo is None:
+            snap_dt = snap_dt.tz_localize("UTC")
+        snap_age_days = round(
+            max(0.0, (pd.Timestamp(datetime.now(timezone.utc)) - snap_dt).total_seconds() / 86400.0),
+            2,
+        )
+        snap_stale = bool(snap_age_days > config.MAX_SNAPSHOT_AGE_DAYS)
+
     return HealthResponse(
         status="ok",
         model_loaded=app.state.model_bundle is not None,
         model_name=app.state.model_name,
         events_count=int(len(events_df)),
         catalog_count=int(len(catalog_df)),
+        snapshot_date_utc=snap_str,
+        snapshot_age_days=snap_age_days,
+        snapshot_stale=snap_stale,
     )
 
 
@@ -414,13 +448,11 @@ def pair_analysis(payload: PairAnalysisRequest) -> PairAnalysisResponse:
     sat_b = Satrec.twoline2rv(row_b.line1, row_b.line2)
 
     start_utc = datetime.now(timezone.utc)
-    # Adaptive 2-stage coarse->fine propagation so even 1 full year (8,760 hrs) finishes locally in seconds
-    if payload.hours <= 72.0:
-        coarse_step = 60.0
-    elif payload.hours <= 720.0:  # up to 30 days
-        coarse_step = 180.0
-    else:  # up to 365 days (1 year)
-        coarse_step = 300.0
+    # Fine time steps keep mid-step head-on displacement small (5s -> ~37.5 km half-step at 15 km/s)
+    if payload.hours <= 24.0:
+        coarse_step = 5.0
+    else:  # up to 168 hrs (7 days)
+        coarse_step = 10.0
 
     times, jd_arr, fr_arr = build_time_grid(start_utc, duration_hours=payload.hours, step_seconds=coarse_step)
     pos, _, err = propagate_array([sat_a, sat_b], jd_arr, fr_arr, dtype=np.float64)

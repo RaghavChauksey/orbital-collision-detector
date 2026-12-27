@@ -1,0 +1,32 @@
+{
+  "model_name": "xgboost",
+  "format": "xgboost_json",
+  "feature_columns": [
+    "coarse_miss_km",
+    "relative_velocity_km_s",
+    "crossing_angle_deg",
+    "alt_a_km",
+    "alt_b_km",
+    "alt_diff_km",
+    "ecc_a",
+    "ecc_b",
+    "inc_a_deg",
+    "inc_b_deg",
+    "inc_diff_deg",
+    "mean_motion_diff",
+    "tle_age_a_days",
+    "tle_age_b_days",
+    "max_tle_age_days",
+    "is_debris_pair",
+    "type_a_enc",
+    "type_b_enc"
+  ],
+  "high_risk_threshold_km": 5.0,
+  "metrics": {
+    "roc_auc": 0.9588,
+    "pr_auc": 0.9812,
+    "recall_high_risk": 0.8272,
+    "precision_at_20": 1.0,
+    "precision_at_50": 1.0
+  }
+}

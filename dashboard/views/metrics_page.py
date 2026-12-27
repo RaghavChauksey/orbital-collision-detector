@@ -35,12 +35,16 @@ def render_metrics_page() -> None:
     # Ordered model lineup table
     model_entries = report.get("model_order") or list(report["models"].keys())
     label_map = {
+        "baseline_pc_raw": "1a. Baseline: Pc (raw 10**risk)",
+        "baseline_pc_platt": "1b. Baseline: Pc (Platt-calibrated)",
         "baseline_pc_rule": "1. Baseline: Pc / Rule Ranking",
         "rule_based": "1. Baseline: Rule-Based Ranking",
         "logistic_regression": "2. Logistic Regression",
         "lightgbm": "3. LightGBM (Main Model)",
         "xgboost": "4. XGBoost (Comparison)",
         "gru_timeseries": "5. GRU Time Series (PyTorch)",
+        "calibrated_isotonic": "6a. Calibrated LightGBM (Isotonic)",
+        "calibrated_platt": "6b. Calibrated LightGBM (Platt check)",
         "calibrated_best": "6. Calibrated Best Model",
     }
 
@@ -76,11 +80,119 @@ def render_metrics_page() -> None:
         if gains.get("note"):
             st.caption(gains["note"])
 
-    # Warning about Accuracy trap
+    # Warning about Accuracy trap + Operating-point honesty + calibration sensitivity
     naive_acc = report.get("misleading_accuracy_note")
     if naive_acc:
-        st.warning(
-            f"**Why we do NOT use Accuracy as a headline score:** {naive_acc}"
+        st.warning(f"**Why we do NOT use Accuracy as a headline score:** {naive_acc}")
+    if report.get("operating_point_honesty_note"):
+        st.info(f"**Operating-point honesty:** {report['operating_point_honesty_note']}")
+    if report.get("calibration_sensitivity_note"):
+        st.caption(f"**Calibration sensitivity (Isotonic vs Platt):** {report['calibration_sensitivity_note']}")
+    if report.get("threshold_selection_rule"):
+        st.caption(f"**Threshold rule:** {report['threshold_selection_rule']}")
+
+    # False Alarms at Matched Recall (80% / 90% / 95%)
+    mr = report.get("matched_recall_false_alarms", {})
+    if mr:
+        st.subheader("False Alarms (FP) at Matched Recall (1,000× Bootstrap 95% CI)")
+        mr_rows = []
+        for key in model_entries:
+            if key not in mr:
+                continue
+            d = mr[key]
+            mr_rows.append(
+                {
+                    "Model": label_map.get(key, key),
+                    "FP @ 80% Recall": f"{d['recall_80pct']['fp']} {d['recall_80pct']['fp_ci_95']}",
+                    "FP @ 90% Recall": f"{d['recall_90pct']['fp']} {d['recall_90pct']['fp_ci_95']}",
+                    "FP @ 95% Recall": f"{d['recall_95pct']['fp']} {d['recall_95pct']['fp_ci_95']}",
+                }
+            )
+        if mr_rows:
+            st.dataframe(pd.DataFrame(mr_rows), width="stretch", hide_index=True)
+
+    pfd = report.get("paired_fp_diff_vs_baseline", {})
+    if pfd:
+        st.caption("**Paired false-alarm difference (`FP_model − FP_baseline`) — proves significance at 80% recall:**")
+        pfd_rows = [
+            {
+                "Model": label_map.get(k, k),
+                "ΔFP @ 80%": f"{d['recall_80pct']['point_fp_diff']:+d} {d['recall_80pct']['ci_95']} ({'✅ sig.' if d['recall_80pct']['statistically_significant_95'] else '➖ n.s.'})",
+                "ΔFP @ 90%": f"{d['recall_90pct']['point_fp_diff']:+d} {d['recall_90pct']['ci_95']} ({'✅ sig.' if d['recall_90pct']['statistically_significant_95'] else '➖ n.s.'})",
+                "ΔFP @ 95%": f"{d['recall_95pct']['point_fp_diff']:+d} {d['recall_95pct']['ci_95']} ({'✅ sig.' if d['recall_95pct']['statistically_significant_95'] else '➖ n.s.'})",
+            }
+            for k, d in pfd.items()
+        ]
+        st.dataframe(pd.DataFrame(pfd_rows), width="stretch", hide_index=True)
+
+    # Bootstrap 95% Confidence Intervals & Paired Significance Check
+    boot = report.get("bootstrap_ci_95", {})
+    if boot:
+        st.subheader(
+            f"Statistical Confidence: {boot.get('n_resamples', 1000):,}× Stratified Bootstrap 95% CIs "
+            f"(n={boot.get('n_test_positives', 107)} positives)"
+        )
+        ci_rows = []
+        for key in model_entries:
+            ci = boot.get("models", {}).get(key)
+            if not ci:
+                continue
+            ci_rows.append(
+                {
+                    "Model": label_map.get(key, key),
+                    "PR-AUC 95% CI": f"[{ci['pr_auc'][0]:.4f}, {ci['pr_auc'][1]:.4f}]",
+                    "ROC-AUC 95% CI": f"[{ci['roc_auc'][0]:.4f}, {ci['roc_auc'][1]:.4f}]",
+                    "P@50 95% CI": f"[{ci['precision_at_50'][0]:.4f}, {ci['precision_at_50'][1]:.4f}]",
+                    "Brier 95% CI": f"[{ci['brier_score'][0]:.4f}, {ci['brier_score'][1]:.4f}]",
+                }
+            )
+        if ci_rows:
+            st.dataframe(pd.DataFrame(ci_rows), width="stretch", hide_index=True)
+
+        paired = boot.get("paired_differences", {})
+        if paired:
+            p_rows = []
+            for name, pv in paired.items():
+                p_rows.append(
+                    {
+                        "Comparison": name.replace("_", " "),
+                        "Mean Diff": f"{pv['mean_diff']:+.4f}",
+                        "95% CI": f"[{pv['ci_95'][0]:+.4f}, {pv['ci_95'][1]:+.4f}]",
+                        "Verdict": "✅ Significant" if pv["statistically_significant_95"] else "➖ Within noise (CI crosses 0)",
+                    }
+                )
+            st.dataframe(pd.DataFrame(p_rows), width="stretch", hide_index=True)
+            st.caption(
+                "With only 107 positives in the future test set, paired bootstrap tests honestly show "
+                "which gains are real signal (vs. LightGBM/XGBoost/Calibrated being statistically within noise). "
+                + boot.get("baseline_brier_note", "")
+            )
+
+    # Exact Wilson 95% CIs on Recall + Baseline/LogReg tie verification
+    rw = report.get("recall_wilson_95", {})
+    if rw:
+        rw_rows = [
+            {
+                "Model": label_map.get(k, k),
+                "Threshold": v["threshold"],
+                "Caught / Dangerous": f"{v['tp']} / {v['n_pos']}",
+                "Recall": f"{v['recall']*100:.1f}%",
+                "Wilson 95% CI": f"[{v['wilson_95'][0]*100:.1f}%, {v['wilson_95'][1]*100:.1f}%]",
+            }
+            for k, v in rw.items()
+        ]
+        st.caption("**Recall with exact Wilson 95% confidence intervals (n=107 dangerous events):**")
+        st.dataframe(pd.DataFrame(rw_rows), width="stretch", hide_index=True)
+
+    tie = report.get("baseline_vs_logreg_tie_audit", {})
+    if tie:
+        bc = tie.get("baseline_cm_thr_1e6", {})
+        lc = tie.get("logreg_cm_thr_050", {})
+        st.caption(
+            f"**Baseline vs. LogReg tie audit:** Genuine coincidence — "
+            f"Baseline (`thr=1e-6`): `{bc.get('tp')}` TP / `{bc.get('fp')}` FP; "
+            f"LogReg (`thr=0.50`): `{lc.get('tp')}` TP / `{lc.get('fp')}` FP; "
+            f"top-50 overlap: **`{tie.get('top_50_overlap')}/50`**."
         )
 
     # Outcomes vs Predictions Audit

@@ -12,23 +12,43 @@
   "train_positive_rate": 0.0313,
   "test_positive_rate": 0.0379,
   "model_order": [
-    "baseline_pc_rule",
+    "baseline_pc_raw",
+    "baseline_pc_platt",
     "logistic_regression",
     "lightgbm",
     "xgboost",
     "gru_timeseries",
-    "calibrated_best"
+    "calibrated_platt",
+    "calibrated_isotonic"
   ],
   "best_raw_model": "lightgbm",
-  "calibration_method": "isotonic",
+  "calibration_method": "platt",
   "models": {
-    "baseline_pc_rule": {
+    "baseline_pc_raw": {
       "roc_auc": 0.9718,
       "pr_auc": 0.4948,
       "precision_at_20": 0.5,
       "precision_at_50": 0.44,
       "recall_high_risk": 0.9252,
-      "brier_score": 0.03791
+      "brier_score": 0.03791,
+      "threshold": 1e-06,
+      "tp": 99,
+      "fp": 87,
+      "fn": 8,
+      "tn": 2628
+    },
+    "baseline_pc_platt": {
+      "roc_auc": 0.9718,
+      "pr_auc": 0.4948,
+      "precision_at_20": 0.5,
+      "precision_at_50": 0.44,
+      "recall_high_risk": 0.9813,
+      "brier_score": 0.02454,
+      "threshold": 0.05,
+      "tp": 105,
+      "fp": 441,
+      "fn": 2,
+      "tn": 2274
     },
     "logistic_regression": {
       "roc_auc": 0.9367,
@@ -36,7 +56,12 @@
       "precision_at_20": 0.3,
       "precision_at_50": 0.44,
       "recall_high_risk": 0.9252,
-      "brier_score": 0.09594
+      "brier_score": 0.09594,
+      "threshold": 0.5,
+      "tp": 99,
+      "fp": 370,
+      "fn": 8,
+      "tn": 2345
     },
     "lightgbm": {
       "roc_auc": 0.9826,
@@ -44,7 +69,12 @@
       "precision_at_20": 0.95,
       "precision_at_50": 0.8,
       "recall_high_risk": 0.7664,
-      "brier_score": 0.0199
+      "brier_score": 0.0199,
+      "threshold": 0.5,
+      "tp": 82,
+      "fp": 52,
+      "fn": 25,
+      "tn": 2663
     },
     "xgboost": {
       "roc_auc": 0.9838,
@@ -52,7 +82,12 @@
       "precision_at_20": 0.95,
       "precision_at_50": 0.86,
       "recall_high_risk": 0.8318,
-      "brier_score": 0.01959
+      "brier_score": 0.01959,
+      "threshold": 0.5,
+      "tp": 89,
+      "fp": 57,
+      "fn": 18,
+      "tn": 2658
     },
     "gru_timeseries": {
       "roc_auc": 0.9681,
@@ -60,24 +95,60 @@
       "precision_at_20": 0.8,
       "precision_at_50": 0.64,
       "recall_high_risk": 0.9439,
-      "brier_score": 0.0561
+      "brier_score": 0.0561,
+      "threshold": 0.5,
+      "tp": 101,
+      "fp": 215,
+      "fn": 6,
+      "tn": 2500
     },
-    "calibrated_best": {
+    "calibrated_isotonic": {
       "roc_auc": 0.9793,
       "pr_auc": 0.741,
       "precision_at_20": 0.95,
       "precision_at_50": 0.8,
       "recall_high_risk": 0.9346,
-      "brier_score": 0.0159
+      "brier_score": 0.0159,
+      "threshold": 0.05,
+      "tp": 100,
+      "fp": 97,
+      "fn": 7,
+      "tn": 2618
+    },
+    "calibrated_platt": {
+      "roc_auc": 0.9826,
+      "pr_auc": 0.7546,
+      "precision_at_20": 0.95,
+      "precision_at_50": 0.8,
+      "recall_high_risk": 0.9346,
+      "brier_score": 0.0163,
+      "threshold": 0.05,
+      "tp": 100,
+      "fp": 99,
+      "fn": 7,
+      "tn": 2616
+    },
+    "calibrated_best": {
+      "roc_auc": 0.9826,
+      "pr_auc": 0.7546,
+      "precision_at_20": 0.95,
+      "precision_at_50": 0.8,
+      "recall_high_risk": 0.9346,
+      "brier_score": 0.0163,
+      "threshold": 0.05,
+      "tp": 100,
+      "fp": 99,
+      "fn": 7,
+      "tn": 2616
     }
   },
   "gain_over_baseline": {
-    "compared_model": "calibrated_best (lightgbm + isotonic)",
-    "roc_auc_delta": 0.0075,
-    "pr_auc_delta": 0.2462,
+    "compared_model": "calibrated_platt (validation-selected headline calibrator)",
+    "roc_auc_delta": 0.0108,
+    "pr_auc_delta": 0.2598,
     "precision_at_50_delta": 0.36,
-    "brier_score_delta": -0.02201,
-    "note": "Trained on 199,082 real ESA 2015-2019 CDMs (14,109 events, >= 2-day cutoff). Best uncalibrated model: lightgbm; calibration chosen on validation split: isotonic."
+    "brier_score_delta": -0.00824,
+    "note": "At the ESA operating threshold, raw baseline (10**risk >= 1e-6) catches 99/107 with 87 false alarms, while Platt-calibrated LightGBM (thr=0.050) catches 100/107 with 99 false alarms. The real ML gain is in RANKING (P@50, PR-AUC, FP@80% recall) and CALIBRATION (Brier), NOT raw recall at 1e-6."
   },
   "misleading_accuracy_note": "A dummy model that ALWAYS predicts 'Safe' gets 96.21% accuracy on this imbalanced test set while catching 0% of real collisions.",
   "outcomes_audit": {
@@ -378,5 +449,654 @@
     "risk_max": 231,
     "SSN": 225,
     "c_weighted_rms": 217
+  },
+  "bootstrap_ci_95": {
+    "n_resamples": 1000,
+    "method": "stratified_paired_bootstrap",
+    "n_test_positives": 107,
+    "n_test_total": 2822,
+    "models": {
+      "baseline_pc_raw": {
+        "roc_auc": [
+          0.9603,
+          0.9813
+        ],
+        "pr_auc": [
+          0.4317,
+          0.5935
+        ],
+        "precision_at_50": [
+          0.32,
+          0.58
+        ],
+        "recall_high_risk": [
+          0.8783,
+          0.972
+        ],
+        "brier_score": [
+          0.0379,
+          0.0379
+        ]
+      },
+      "baseline_pc_platt": {
+        "roc_auc": [
+          0.9603,
+          0.9813
+        ],
+        "pr_auc": [
+          0.4317,
+          0.5935
+        ],
+        "precision_at_50": [
+          0.32,
+          0.58
+        ],
+        "recall_high_risk": [
+          0.9533,
+          1.0
+        ],
+        "brier_score": [
+          0.0226,
+          0.0262
+        ]
+      },
+      "logistic_regression": {
+        "roc_auc": [
+          0.9076,
+          0.9581
+        ],
+        "pr_auc": [
+          0.2944,
+          0.4147
+        ],
+        "precision_at_50": [
+          0.34,
+          0.58
+        ],
+        "recall_high_risk": [
+          0.8785,
+          0.972
+        ],
+        "brier_score": [
+          0.0879,
+          0.1038
+        ]
+      },
+      "lightgbm": {
+        "roc_auc": [
+          0.9725,
+          0.9909
+        ],
+        "pr_auc": [
+          0.6812,
+          0.8273
+        ],
+        "precision_at_50": [
+          0.7,
+          0.92
+        ],
+        "recall_high_risk": [
+          0.6822,
+          0.8411
+        ],
+        "brier_score": [
+          0.0156,
+          0.0242
+        ]
+      },
+      "xgboost": {
+        "roc_auc": [
+          0.9764,
+          0.9903
+        ],
+        "pr_auc": [
+          0.683,
+          0.8295
+        ],
+        "precision_at_50": [
+          0.76,
+          0.94
+        ],
+        "recall_high_risk": [
+          0.7664,
+          0.8972
+        ],
+        "brier_score": [
+          0.0154,
+          0.0237
+        ]
+      },
+      "gru_timeseries": {
+        "roc_auc": [
+          0.9548,
+          0.9791
+        ],
+        "pr_auc": [
+          0.5154,
+          0.6789
+        ],
+        "precision_at_50": [
+          0.54,
+          0.78
+        ],
+        "recall_high_risk": [
+          0.8972,
+          0.9813
+        ],
+        "brier_score": [
+          0.0489,
+          0.0628
+        ]
+      },
+      "calibrated_isotonic": {
+        "roc_auc": [
+          0.9661,
+          0.9905
+        ],
+        "pr_auc": [
+          0.6697,
+          0.813
+        ],
+        "precision_at_50": [
+          0.7,
+          0.92
+        ],
+        "recall_high_risk": [
+          0.8879,
+          0.9813
+        ],
+        "brier_score": [
+          0.0131,
+          0.0186
+        ]
+      },
+      "calibrated_platt": {
+        "roc_auc": [
+          0.9725,
+          0.9909
+        ],
+        "pr_auc": [
+          0.6812,
+          0.8273
+        ],
+        "precision_at_50": [
+          0.7,
+          0.92
+        ],
+        "recall_high_risk": [
+          0.8879,
+          0.9813
+        ],
+        "brier_score": [
+          0.0133,
+          0.0192
+        ]
+      }
+    },
+    "paired_differences": {
+      "lightgbm_minus_baseline_pr_auc": {
+        "metric": "pr_auc",
+        "mean_diff": 0.2492,
+        "ci_95": [
+          0.1484,
+          0.3441
+        ],
+        "statistically_significant_95": true
+      },
+      "lightgbm_minus_baseline_p50": {
+        "metric": "precision_at_50",
+        "mean_diff": 0.3708,
+        "ci_95": [
+          0.2,
+          0.54
+        ],
+        "statistically_significant_95": true
+      },
+      "platt_cal_minus_platt_baseline_brier": {
+        "metric": "brier_score",
+        "mean_diff": -0.0082,
+        "ci_95": [
+          -0.0113,
+          -0.0052
+        ],
+        "statistically_significant_95": true
+      },
+      "isotonic_minus_platt_baseline_brier": {
+        "metric": "brier_score",
+        "mean_diff": -0.0086,
+        "ci_95": [
+          -0.0115,
+          -0.0059
+        ],
+        "statistically_significant_95": true
+      },
+      "isotonic_minus_platt_cal_brier": {
+        "metric": "brier_score",
+        "mean_diff": -0.0004,
+        "ci_95": [
+          -0.0009,
+          0.0001
+        ],
+        "statistically_significant_95": false
+      },
+      "xgboost_minus_lightgbm_pr_auc": {
+        "metric": "pr_auc",
+        "mean_diff": -0.0,
+        "ci_95": [
+          -0.0269,
+          0.0274
+        ],
+        "statistically_significant_95": false
+      },
+      "lightgbm_minus_gru_pr_auc": {
+        "metric": "pr_auc",
+        "mean_diff": 0.1595,
+        "ci_95": [
+          0.0809,
+          0.2438
+        ],
+        "statistically_significant_95": true
+      }
+    }
+  },
+  "baseline_vs_logreg_tie_audit": {
+    "note": "Verified genuine coincidence (not a copy/bug): distinct FP counts & partial top-50 overlap.",
+    "baseline_cm_thr_1e6": {
+      "tn": 2628,
+      "fp": 87,
+      "fn": 8,
+      "tp": 99
+    },
+    "logreg_cm_thr_050": {
+      "tn": 2345,
+      "fp": 370,
+      "fn": 8,
+      "tp": 99
+    },
+    "top_50_overlap": 26
+  },
+  "recall_wilson_95": {
+    "baseline_pc_raw": {
+      "threshold": 1e-06,
+      "tp": 99,
+      "fp": 87,
+      "n_pos": 107,
+      "recall": 0.9252,
+      "wilson_95": [
+        0.8594,
+        0.9616
+      ]
+    },
+    "baseline_pc_platt": {
+      "threshold": 0.05,
+      "tp": 105,
+      "fp": 441,
+      "n_pos": 107,
+      "recall": 0.9813,
+      "wilson_95": [
+        0.9344,
+        0.9949
+      ]
+    },
+    "logistic_regression": {
+      "threshold": 0.5,
+      "tp": 99,
+      "fp": 370,
+      "n_pos": 107,
+      "recall": 0.9252,
+      "wilson_95": [
+        0.8594,
+        0.9616
+      ]
+    },
+    "lightgbm": {
+      "threshold": 0.5,
+      "tp": 82,
+      "fp": 52,
+      "n_pos": 107,
+      "recall": 0.7664,
+      "wilson_95": [
+        0.6778,
+        0.8364
+      ]
+    },
+    "xgboost": {
+      "threshold": 0.5,
+      "tp": 89,
+      "fp": 57,
+      "n_pos": 107,
+      "recall": 0.8318,
+      "wilson_95": [
+        0.7497,
+        0.8909
+      ]
+    },
+    "gru_timeseries": {
+      "threshold": 0.5,
+      "tp": 101,
+      "fp": 215,
+      "n_pos": 107,
+      "recall": 0.9439,
+      "wilson_95": [
+        0.883,
+        0.974
+      ]
+    },
+    "calibrated_isotonic": {
+      "threshold": 0.05,
+      "tp": 100,
+      "fp": 97,
+      "n_pos": 107,
+      "recall": 0.9346,
+      "wilson_95": [
+        0.8711,
+        0.968
+      ]
+    },
+    "calibrated_platt": {
+      "threshold": 0.05,
+      "tp": 100,
+      "fp": 99,
+      "n_pos": 107,
+      "recall": 0.9346,
+      "wilson_95": [
+        0.8711,
+        0.968
+      ]
+    }
+  },
+  "threshold_selection_rule": "Operating threshold 0.050 chosen strictly on the validation split via rule max(0.05, round(val_prevalence, 4)); validation prevalence was 0.0358 (101/2822 positives). Never tuned on the test split.",
+  "calibration_sensitivity_note": "Selected Platt as headline calibrator strictly on validation data (n_val_pos=101): Isotonic collapses 2,810 unique validation scores into just 17 flat step levels (creating ranking ties), while Platt preserves 2,190 smooth strictly monotonic values with virtually identical validation Brier (Platt=0.01352 vs Isotonic=0.01267). Test sensitivity check: Platt Brier=0.01630 (PR-AUC=0.7546) vs Isotonic Brier=0.01590 (PR-AUC=0.7410).",
+  "operating_point_honesty_note": "At the ESA operating threshold, raw baseline (10**risk >= 1e-6) catches 99/107 with 87 false alarms, while Platt-calibrated LightGBM (thr=0.050) catches 100/107 with 99 false alarms. The real ML gain is in RANKING (P@50, PR-AUC, FP@80% recall) and CALIBRATION (Brier), NOT raw recall at 1e-6.",
+  "matched_recall_false_alarms": {
+    "baseline_pc_raw": {
+      "recall_80pct": {
+        "fp": 78,
+        "fp_ci_95": [
+          59,
+          95
+        ]
+      },
+      "recall_90pct": {
+        "fp": 85,
+        "fp_ci_95": [
+          68,
+          145
+        ]
+      },
+      "recall_95pct": {
+        "fp": 139,
+        "fp_ci_95": [
+          74,
+          422
+        ]
+      }
+    },
+    "logistic_regression": {
+      "recall_80pct": {
+        "fp": 210,
+        "fp_ci_95": [
+          139,
+          252
+        ]
+      },
+      "recall_90pct": {
+        "fp": 281,
+        "fp_ci_95": [
+          218,
+          497
+        ]
+      },
+      "recall_95pct": {
+        "fp": 495,
+        "fp_ci_95": [
+          260,
+          800
+        ]
+      }
+    },
+    "lightgbm": {
+      "recall_80pct": {
+        "fp": 55,
+        "fp_ci_95": [
+          34,
+          72
+        ]
+      },
+      "recall_90pct": {
+        "fp": 71,
+        "fp_ci_95": [
+          51,
+          128
+        ]
+      },
+      "recall_95pct": {
+        "fp": 134,
+        "fp_ci_95": [
+          65,
+          397
+        ]
+      }
+    },
+    "xgboost": {
+      "recall_80pct": {
+        "fp": 51,
+        "fp_ci_95": [
+          34,
+          69
+        ]
+      },
+      "recall_90pct": {
+        "fp": 67,
+        "fp_ci_95": [
+          51,
+          122
+        ]
+      },
+      "recall_95pct": {
+        "fp": 117,
+        "fp_ci_95": [
+          64,
+          495
+        ]
+      }
+    },
+    "gru_timeseries": {
+      "recall_80pct": {
+        "fp": 121,
+        "fp_ci_95": [
+          93,
+          146
+        ]
+      },
+      "recall_90pct": {
+        "fp": 155,
+        "fp_ci_95": [
+          117,
+          238
+        ]
+      },
+      "recall_95pct": {
+        "fp": 238,
+        "fp_ci_95": [
+          140,
+          685
+        ]
+      }
+    },
+    "calibrated_isotonic": {
+      "recall_80pct": {
+        "fp": 55,
+        "fp_ci_95": [
+          41,
+          76
+        ]
+      },
+      "recall_90pct": {
+        "fp": 81,
+        "fp_ci_95": [
+          52,
+          272
+        ]
+      },
+      "recall_95pct": {
+        "fp": 284,
+        "fp_ci_95": [
+          74,
+          496
+        ]
+      }
+    },
+    "calibrated_platt": {
+      "recall_80pct": {
+        "fp": 55,
+        "fp_ci_95": [
+          34,
+          72
+        ]
+      },
+      "recall_90pct": {
+        "fp": 71,
+        "fp_ci_95": [
+          51,
+          128
+        ]
+      },
+      "recall_95pct": {
+        "fp": 134,
+        "fp_ci_95": [
+          65,
+          397
+        ]
+      }
+    }
+  },
+  "headline_calibrator_justification": "Selected Platt as headline calibrator strictly on validation data (n_val_pos=101): Isotonic collapses 2,810 unique validation scores into just 17 flat step levels (creating ranking ties), while Platt preserves 2,190 smooth strictly monotonic values with virtually identical validation Brier (Platt=0.01352 vs Isotonic=0.01267).",
+  "validation_calibration_audit": {
+    "n_val_positives": 101,
+    "n_val_total": 2822,
+    "unique_scores_raw": 2810,
+    "unique_scores_isotonic": 17,
+    "unique_scores_platt": 2190,
+    "val_brier_isotonic": 0.01267,
+    "val_brier_platt": 0.01352
+  },
+  "paired_fp_diff_vs_baseline": {
+    "lightgbm": {
+      "recall_80pct": {
+        "point_fp_diff": -23,
+        "mean_fp_diff": -23.3,
+        "ci_95": [
+          -46.0,
+          -7.0
+        ],
+        "statistically_significant_95": true
+      },
+      "recall_90pct": {
+        "point_fp_diff": -14,
+        "mean_fp_diff": -15.4,
+        "ci_95": [
+          -40.0,
+          9.0
+        ],
+        "statistically_significant_95": false
+      },
+      "recall_95pct": {
+        "point_fp_diff": -5,
+        "mean_fp_diff": -30.6,
+        "ci_95": [
+          -281.1,
+          206.1
+        ],
+        "statistically_significant_95": false
+      }
+    },
+    "xgboost": {
+      "recall_80pct": {
+        "point_fp_diff": -27,
+        "mean_fp_diff": -26.4,
+        "ci_95": [
+          -44.0,
+          -8.0
+        ],
+        "statistically_significant_95": true
+      },
+      "recall_90pct": {
+        "point_fp_diff": -18,
+        "mean_fp_diff": -14.7,
+        "ci_95": [
+          -46.0,
+          24.0
+        ],
+        "statistically_significant_95": false
+      },
+      "recall_95pct": {
+        "point_fp_diff": -22,
+        "mean_fp_diff": 10.0,
+        "ci_95": [
+          -291.0,
+          319.0
+        ],
+        "statistically_significant_95": false
+      }
+    },
+    "calibrated_platt": {
+      "recall_80pct": {
+        "point_fp_diff": -23,
+        "mean_fp_diff": -23.3,
+        "ci_95": [
+          -46.0,
+          -7.0
+        ],
+        "statistically_significant_95": true
+      },
+      "recall_90pct": {
+        "point_fp_diff": -14,
+        "mean_fp_diff": -15.4,
+        "ci_95": [
+          -40.0,
+          9.0
+        ],
+        "statistically_significant_95": false
+      },
+      "recall_95pct": {
+        "point_fp_diff": -5,
+        "mean_fp_diff": -30.6,
+        "ci_95": [
+          -281.1,
+          206.1
+        ],
+        "statistically_significant_95": false
+      }
+    },
+    "calibrated_isotonic": {
+      "recall_80pct": {
+        "point_fp_diff": -23,
+        "mean_fp_diff": -20.8,
+        "ci_95": [
+          -37.0,
+          -3.0
+        ],
+        "statistically_significant_95": true
+      },
+      "recall_90pct": {
+        "point_fp_diff": -4,
+        "mean_fp_diff": -3.9,
+        "ci_95": [
+          -34.0,
+          139.0
+        ],
+        "statistically_significant_95": false
+      },
+      "recall_95pct": {
+        "point_fp_diff": 145,
+        "mean_fp_diff": 54.6,
+        "ci_95": [
+          -220.8,
+          342.0
+        ],
+        "statistically_significant_95": false
+      }
+    }
   }
 }

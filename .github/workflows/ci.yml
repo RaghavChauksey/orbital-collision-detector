@@ -26,3 +26,27 @@ jobs:
 
       - name: Run pytest with coverage
         run: pytest -v --cov=src --cov=api --cov-report=term-missing
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build single-container deployment image
+        run: docker build -t orbital-risk-app:ci .
+
+      - name: Start container and verify /health
+        run: |
+          docker run -d --name orbital-smoke -p 7860:7860 orbital-risk-app:ci
+          for i in $(seq 1 30); do
+            if docker exec orbital-smoke python -c "import urllib.request, json; d = json.loads(urllib.request.urlopen('http://127.0.0.1:8000/health').read()); assert d['catalog_count'] > 0, d; print('HEALTH OK:', d)"; then
+              docker rm -f orbital-smoke
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs orbital-smoke
+          docker rm -f orbital-smoke
+          exit 1

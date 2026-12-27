@@ -1,6 +1,7 @@
 # Data and caches (never commit raw catalogs or generated datasets)
 data/
 *.parquet
+!app_data/*.parquet
 
 # Trained model artifacts
 models/*.pkl
@@ -30,3 +31,6 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Internal scratch notes
+GIVE2CLAUDE.md

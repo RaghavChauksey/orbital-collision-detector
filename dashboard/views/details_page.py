@@ -94,6 +94,39 @@ def render_details_page() -> None:
     ]
     st.dataframe(pd.DataFrame(history_rows), width="stretch", hide_index=True)
 
+    # Screening threshold vs time step sensitivity check
+    sens_path = DOCS_DIR / "screening_sensitivity.json"
+    if sens_path.exists():
+        sens = json.loads(sens_path.read_text(encoding="utf-8"))
+        v_info = sens.get("derived_v_rel_max_analysis", {})
+        st.divider()
+        st.subheader("Screening Step vs. Threshold Audit (Speed-Stratified, 1 s Ground Truth)")
+        st.write(
+            f"Measured against an independent **`1.0 s` ground-truth grid** (`r = 25.5 km`, Brent-refined to `≤ 15 km`, "
+            f"**{sens.get('ground_truth_true_encounters', 0)}** true encounters on 8,000 real objects over 8 min). "
+            f"**`v_rel_max = {v_info.get('max_rel_speed_used_km_s', 21.0)} km/s`** derived from the catalog "
+            f"(top-2 theoretical perigee sum = **`{v_info.get('theoretical_top_2_perigee_sum_km_s', 20.909)} km/s`**). "
+            f"New default: **`5 s` step, `r = 67.5 km`**."
+        )
+        flat_runs = []
+        for r in sens.get("runs", []):
+            bs = r.get("by_relative_speed", {})
+            flat_runs.append(
+                {
+                    "Step (s)": r["step_s"],
+                    "Radius (km)": r["coarse_radius_km"],
+                    "Candidates": r["candidates"],
+                    "Found": f"{r['true_found']}/{r['total_true']}",
+                    "All Recall": f"{r['recall_pct']:.1f}% {r['recall_wilson_95_pct']}",
+                    "Slow <2 km/s": f"{bs.get('slow_<2_km_s', {}).get('recall_pct', '-')}%",
+                    "Mod 2-10 km/s": f"{bs.get('moderate_2_10_km_s', {}).get('recall_pct', '-')}%",
+                    "Fast >10 km/s": f"{bs.get('fast_>10_km_s', {}).get('recall_pct', '-')}%",
+                }
+            )
+        st.dataframe(pd.DataFrame(flat_runs), width="stretch", hide_index=True)
+        if sens.get("why_old_recall_shifted_18_to_72_note"):
+            st.caption(sens["why_old_recall_shifted_18_to_72_note"])
+
     st.divider()
     st.subheader("Speed Benchmark: Smart Search (`cKDTree`) vs Brute Force")
     st.write(
@@ -108,7 +141,17 @@ def render_details_page() -> None:
     bench_json = DOCS_DIR / "benchmark_results.json"
     if bench_json.exists():
         bench = json.loads(bench_json.read_text(encoding="utf-8"))
-        st.dataframe(bench.get("benchmarks", []), width="stretch", hide_index=True)
+        hw = bench.get("hardware", {})
+        if hw:
+            st.caption(
+                f"Hardware: **{hw.get('cpu_count_logical')} logical CPUs** · {hw.get('os')} · "
+                f"Python `{hw.get('python')}` · NumPy `{hw.get('numpy')}` · SciPy `{hw.get('scipy')}`"
+            )
+        st.caption(f"**Production coarse radius (`{bench.get('production_coarse_radius_km', 67.5)} km`, median of 5 runs):**")
+        st.dataframe(bench.get("benchmarks_production_radius", bench.get("benchmarks", [])), width="stretch", hide_index=True)
+        if bench.get("benchmarks_15km_reference"):
+            st.caption("**15 km reference radius (median of 5 runs):**")
+            st.dataframe(bench["benchmarks_15km_reference"], width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Honest Limitations")

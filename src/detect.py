@@ -166,6 +166,20 @@ def refine_tca(
     }
 
 
+def safe_coarse_radius_km(
+    target_threshold_km: float,
+    step_seconds: float,
+    max_rel_speed_km_s: float = config.MAX_REL_SPEED_KM_S,
+) -> float:
+    """Velocity-aware coarse screening bound preventing mid-step head-on misses.
+
+    In step_seconds, two head-on LEO objects at up to max_rel_speed_km_s can close
+    by max_rel_speed_km_s * step_seconds; worst-case distance from the nearest grid
+    snapshot to true mid-step TCA is half of that displacement.
+    """
+    return float(target_threshold_km) + 0.5 * float(max_rel_speed_km_s) * float(step_seconds)
+
+
 def detect_conjunctions(
     catalog_df: pd.DataFrame,
     start_utc: datetime,
@@ -177,8 +191,9 @@ def detect_conjunctions(
     window_id: str | None = None,
     refine_window_seconds: float = config.TCA_REFINE_WINDOW_SECONDS,
     max_candidates: int | None = None,
+    use_safe_coarse_radius: bool = True,
 ) -> pd.DataFrame:
-    """Screen a catalog over a time window with cKDTree and refine TCA per encounter."""
+    """Screen a catalog over a time window with velocity-aware cKDTree radius and Brent TCA refinement."""
     if start_utc.tzinfo is None:
         start_utc = start_utc.replace(tzinfo=timezone.utc)
     else:
@@ -189,6 +204,12 @@ def detect_conjunctions(
 
     if satrecs is None:
         satrecs = build_satrecs(catalog_df)
+
+    coarse_radius_km = (
+        safe_coarse_radius_km(threshold_km, step_seconds)
+        if use_safe_coarse_radius
+        else float(threshold_km)
+    )
 
     times, jd_arr, fr_arr = build_time_grid(
         start_utc=start_utc,
@@ -204,7 +225,7 @@ def detect_conjunctions(
         for step_idx, step_time in enumerate(chunk_times):
             pairs = kdtree_pairs(
                 positions[step_idx],
-                threshold_km=threshold_km,
+                threshold_km=coarse_radius_km,
                 error_codes=errors[step_idx],
             )
             for i, j, dist_km in pairs:
@@ -255,6 +276,10 @@ def detect_conjunctions(
 
         # Skip non-physical sub-surface anomalies from corrupted TLEs
         if alt_a_km < 120.0 or alt_b_km < 120.0:
+            continue
+
+        # When using a widened velocity-aware coarse radius, keep only true hits <= threshold_km
+        if use_safe_coarse_radius and refined["miss_distance_km"] > threshold_km:
             continue
 
         records.append(

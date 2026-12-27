@@ -16,6 +16,7 @@ from dashboard.shared import (
     fetch_materials,
     fetch_object_detail,
     format_probability_plain,
+    render_snapshot_banner,
     run_pair_analysis,
     search_catalog,
 )
@@ -357,6 +358,7 @@ def render_map_page() -> None:
         "Real Earth surface view rotated to match the exact **collision time**. "
         "Pick **any 2 objects** to track live (up to 7 days), or toggle debris/satellites in the close-calls table below."
     )
+    render_snapshot_banner()
     st.caption(
         "**Model note:** Risk scores on this live map come from our **TLE Screening XGBoost** "
         "(predicts whether a coarse pass refines to ≤ 5 km from public TLEs — *screening accuracy*, not collision prediction). "
