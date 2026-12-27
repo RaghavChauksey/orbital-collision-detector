@@ -1,11 +1,11 @@
-# Single-container Render fallback (uses the exact same Dockerfile as Hugging Face Spaces)
+# Single-container Render free Docker Web Service (probes Streamlit on $PORT; start.sh verifies FastAPI /health internally)
 services:
   - type: web
     name: orbital-risk-app
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /health
+    healthCheckPath: /_stcore/health
     envVars:
       - key: DATA_DIR
         value: /app/app_data
